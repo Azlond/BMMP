@@ -1,55 +1,30 @@
-import { Key } from 'ts-key-enum'; //eslint-disable-line
-import { PlayerNames } from './enums'; // eslint-disable-line
-import { Button } from '../comp/Button'; // eslint-disable-line
-/*
- * Menu-state - Allows the player to start the game
- * and possibly change options/the player character
- */
+import { PlayerNames } from './constants';
 
 export default class Menu extends Phaser.State {
-    /**
-     * @description Player settings object to pass onto the next state
-     * @type {PlayerConfig}
-     * @memberof Loading
-     */
     playerConfig: PlayerConfig;
 
-    /**
-     * @description Media object, allows access to media files
-     * @type {Media}
-     * @memberof Loading
-     */
     media: Media;
 
     /**
      * @description Background of the menu screen
-     * @type {Phaser.Sprite}
-     * @memberof Menu
      */
     background: Phaser.Sprite;
 
     /**
      * @description Array containing the player selection buttons
-     * @type {Array<Phaser.Button>}
-     * @memberof Menu
      */
-    playerButtons: Array<Phaser.Button>;
+    playerButtons: Phaser.Button[];
 
     /**
      * @description Array containing menu buttons
-     * @type {Array<Phaser.Button>}
-     * @memberof Menu
      */
-    menuButtons: Array<Phaser.Button>;
+    menuButtons: Phaser.Button[];
 
     /**
      * @description Input field for the player name
-     * @type {Phaser.Text}
-     * @memberof Menu
      */
     playerNameInputField: Phaser.Text;
 
-    //FIXME:
     mControlX: number;
 
     mControlY: number;
@@ -70,9 +45,9 @@ export default class Menu extends Phaser.State {
 
     introFinished: boolean;
 
-    missionVideo: any;
+    missionVideo: Phaser.Video;
 
-    playerButtonsSetup: Array<{ x: number; y: number; name: string }>;
+    playerButtonsSetup: { x: number; y: number; name: string }[];
 
     closeButton: Phaser.Button;
 
@@ -80,10 +55,7 @@ export default class Menu extends Phaser.State {
 
     introVideo: Phaser.Video;
 
-    //TODO: replace kill with destroy?
     constructor() {
-        console.log('MENU_CONSTRUCTOR');
-
         super();
         this.mControlX = -66;
         this.mControlY = -130;
@@ -91,7 +63,6 @@ export default class Menu extends Phaser.State {
         this.sControlY = -45;
 
         this.playerButtonsSetup = [
-            //TODO: check if x, y locations are okay
             { x: -306, y: -130, name: PlayerNames.JENNIFER },
             { x: -153, y: -130, name: PlayerNames.PATRICK },
             { x: 0, y: -130, name: PlayerNames.CARLA },
@@ -100,12 +71,8 @@ export default class Menu extends Phaser.State {
     }
 
     addPlayerButtons() {
-        console.log('MENU_ADDPLAYERBUTTONS');
-
-        /* characterauswahl */
         this.playerButtons = this.playerButtonsSetup.map(
             (loc, i) => this.game.add.button(
-                //TODO: check if add. can be replaced by new Phaser.Button
                 loc.x,
                 loc.y,
                 loc.name,
@@ -113,7 +80,7 @@ export default class Menu extends Phaser.State {
                 this,
                 1,
                 0
-            ) //TODO: check if all params are needed
+            )
         );
         this.playerButtons.forEach((pb) => {
             this.background.addChild(pb);
@@ -121,11 +88,7 @@ export default class Menu extends Phaser.State {
     }
 
     addMenuButtons() {
-        console.log('MENU_ADDMENUBUTTONS');
-
-        /* buttons */
         const menuButtonsSetup = [
-            //TODO: check if x, y locations are okay
             {
                 x: -36,
                 y: 193,
@@ -146,7 +109,7 @@ export default class Menu extends Phaser.State {
             }
         ];
 
-        this.menuButtons = menuButtonsSetup.map((loc, i) => this.game.add.button(
+        this.menuButtons = menuButtonsSetup.map((loc) => this.game.add.button(
             loc.x,
             loc.y,
             loc.name,
@@ -154,14 +117,13 @@ export default class Menu extends Phaser.State {
             this,
             1,
             0
-        )); //TODO: check if all params are needed
+        ));
         this.menuButtons.forEach((mb) => {
             this.background.addChild(mb);
         });
     }
 
     changeMusic() {
-        console.log('MENU_CHANGEMUSIC');
         if (this.playerConfig.sound.soundOn) {
             this.media.buttonSound.play('', 0, 0.2);
         }
@@ -175,7 +137,6 @@ export default class Menu extends Phaser.State {
     }
 
     changeSound() {
-        console.log('MENU_CHANGESOUND');
         this.soundControl.setFrames(+(!this.soundControl.frame), +(!this.soundControl.frame));
         this.playerConfig.sound.soundOn = !this.playerConfig.sound.soundOn;
         if (this.playerConfig.sound.soundOn) {
@@ -184,16 +145,7 @@ export default class Menu extends Phaser.State {
     }
 
     closeWindow() {
-        console.log('MENU_CLOSEWINDOW');
-
         this.popup.destroy();
-
-        // if (this.activeAstronaut) {
-        //     this.replaceButtonWithSprite();
-        // }
-
-        /* buttons */
-        // this.addMenuButtons();
 
         this.menuButtons.forEach((b) => {
             this.background.addChild(b);
@@ -210,18 +162,14 @@ export default class Menu extends Phaser.State {
 
     create() {
         if (this.playerConfig.sound.musicOn) {
-            // this.media.backgroundMusic.play(); TODO:needed if loopfull is used?
             this.media.backgroundMusic.loopFull();
         }
 
-        console.log('MENU_CREATE');
-
-        this.background = this.game.add.sprite(400, 300, 'optionBackground'); //TODO: x, y?
-        this.background.alpha = 1.0; //TODO: needed?
-        this.background.anchor.set(0.5); //TODO: needed?
+        this.background = this.game.add.sprite(400, 300, 'optionBackground');
+        this.background.alpha = 1.0;
+        this.background.anchor.set(0.5);
 
         this.addPlayerButtons();
-
         this.addMenuButtons();
 
         this.playerNameInputField = this.game.add.text(
@@ -234,13 +182,13 @@ export default class Menu extends Phaser.State {
             }
         );
 
-        /* The RegEx only allows letters and backspace */
+        /* only allow letters (up to 13 chars) and backspace */
         this.game.input.keyboard.onDownCallback = (event: KeyboardEvent) => {
             const playerName = this.playerNameInputField.text;
-            if (event.key === Key.Backspace) {
+            if (event.key === 'Backspace') {
                 event.preventDefault();
                 this.playerNameInputField.text = playerName.slice(0, -1);
-            } else if (new RegExp('[a-z]', 'i').test(String.fromCharCode(event.keyCode)) && playerName.length < 13) { //only allow letters, up to a length of 13 characters
+            } else if (/^[a-z]$/i.test(event.key) && playerName.length < 13) {
                 this.playerNameInputField.text += event.key.toUpperCase();
             }
         };
@@ -260,8 +208,6 @@ export default class Menu extends Phaser.State {
     }
 
     handleComplete() {
-        console.log('MENU_HANDLECOMPELTE');
-
         if (!this.introFinished) {
             this.game.input.keyboard.removeCallbacks();
             this.playerConfig.name = this.playerNameInputField.text;
@@ -274,81 +220,35 @@ export default class Menu extends Phaser.State {
                 this.activeAstronaut
             );
             this.introFinished = true;
-            this.missionVideo.stop(true);
-            // this.game.state.start('play'); TODO: required?
+            this.missionVideo.stop();
         }
     }
 
     highlightButton(player: number) {
-        console.log('MENU_HIGHLIGHTBUTTON');
-        // this.background.removeChild(this.playerButtons[player]);
         if (this.activeAstronaut !== undefined) {
             this.playerButtons[this.activeAstronaut].setFrames(1, 0);
         }
         this.playerButtons[player].setFrames(1, 1);
-        // if (this.activeAstronaut !== null) {
-        // this.playerButtons[player].destroy();
-        // const p = this.playerButtonsSetup[player];
-        // this.playerButtons[player].frame = +(!this.playerButtons[player].frame);
-        // this.playerButtons[player] = this.game.add.button(
-        //     p.x,
-        //     p.y,
-        //     p.name,
-        //     () => this.highlightButton(player),
-        //     this,
-        //     1,
-        //     1
-        // );
-        // this.background.addChild(this.playerButtons[player]);
-        // }
-
         this.activeAstronaut = player;
-        // this.replaceButtonWithSprite();
     }
 
-    /**
-     * @description Implementation of init is required to receive state objects
-     * @param {PlayerConfig} playerConfig
-     * @param {Media} media
-     * @memberof Loading
-     */
     init(playerConfig: PlayerConfig, media: Media) {
-        console.log('MENU_INIT');
         this.playerConfig = playerConfig;
         this.media = media;
     }
 
-    readLocal() {
-        console.log('MENU_READLOCAL');
-
-        /* get the highscore object */
+    readLocal(): Array<[string, number]> | null {
         const scores = localStorage.getItem('highScore');
-        return JSON.parse(scores);
+        return scores ? JSON.parse(scores) : null;
     }
 
-    /*replaceButtonWithSprite() {
-        console.log('MENU_REPLACEBUTTONWITHSPRTE');
-
-        const playerButton = this.playerButtonsSetup[this.activeAstronaut];
-        const player = this.game.add.sprite(
-            playerButton.x,
-            playerButton.y,
-            playerButton.name
-        );
-        player.frame = 1; //TODO: why?
-        this.background.addChild(player);
-    }*/
-
     resetScore() {
-        console.log('MENU_RESETSCORE');
         localStorage.clear();
         this.closeWindow();
         this.scoreOption();
     }
 
     scoreOption() {
-        console.log('MENU_SCOREOPTION');
-
         this.popup = this.createPopUp('scoreBackground');
 
         this.closeButton = this.game.add.button(
@@ -373,10 +273,10 @@ export default class Menu extends Phaser.State {
         );
         this.popup.addChild(this.resetButton);
 
-        let highScoreList = this.readLocal();
+        const rawList = this.readLocal();
 
-        if (highScoreList !== null) {
-            highScoreList = this.sortHighScore(highScoreList);
+        if (rawList !== null) {
+            const highScoreList = this.sortHighScore(rawList);
 
             let firstPlace = 125;
 
@@ -388,61 +288,29 @@ export default class Menu extends Phaser.State {
                     fill: '#ffffff'
                 });
 
-                const n = this.game.add.text(
-                    250,
-                    firstPlace,
-                    highScoreList[i][0],
-                    {
-                        font: '30px Raleway',
-                        fill: '#ffffff'
-                    }
-                );
+                const n = this.game.add.text(250, firstPlace, highScoreList[i][0], {
+                    font: '30px Raleway',
+                    fill: '#ffffff'
+                });
 
-                const s = this.game.add.text(
-                    550,
-                    firstPlace,
-                    highScoreList[i][1],
-                    {
-                        font: '30px Raleway',
-                        fill: '#ffffff'
-                    }
-                );
+                const s = this.game.add.text(550, firstPlace, String(highScoreList[i][1]), {
+                    font: '30px Raleway',
+                    fill: '#ffffff'
+                });
+
                 this.highScoreGroup.add(n);
                 this.highScoreGroup.add(s);
                 this.highScoreGroup.add(p);
                 firstPlace += 35;
             }
         }
-    } //TODO: quicksort?
+    }
 
-    /* bubbleSort */
-    sortHighScore(highScoreList: any) {
-        console.log('MENU_SORTHIGHSCORE');
-
-        let swapped;
-        const hsl = highScoreList;
-        do {
-            swapped = false;
-            for (let i = 0; i < hsl.length - 1; i++) {
-                let v1 = hsl[i];
-                let v2 = hsl[i + 1];
-
-                if (v1[1] < v2[1]) {
-                    const temp = [v1[0], v1[1]];
-                    v1 = [v2[0], v2[1]];
-                    v2 = temp;
-                    hsl[i] = v1;
-                    hsl[i + 1] = v2;
-                    swapped = true;
-                }
-            }
-        } while (swapped);
-
-        return highScoreList;
+    sortHighScore(highScoreList: Array<[string, number]>): Array<[string, number]> {
+        return highScoreList.sort(([, a], [, b]) => b - a);
     }
 
     soundOption() {
-        console.log('MENU_SOUNDOPTINO');
         this.popup = this.createPopUp('soundBackground');
 
         this.musicControl = this.game.add.button(
@@ -480,8 +348,6 @@ export default class Menu extends Phaser.State {
     }
 
     startGame() {
-        console.log('MENU_STARTGAME');
-
         this.introVideo.stop();
         this.missionVideo = this.game.add.video('mission', './assets/videos/Mission.mkv');
         if (!this.playerConfig.sound.soundOn) {
@@ -492,17 +358,15 @@ export default class Menu extends Phaser.State {
         this.missionVideo.loop = false;
         this.missionVideo.onComplete.add(() => this.handleComplete());
         this.missionVideo.addToWorld(400, 300, 0.5, 0.5);
-        this.game.input.keyboard.onUpCallback = (e: KeyboardEvent) => {
+        this.game.input.keyboard.onUpCallback = () => {
             this.handleComplete();
         };
     }
 
     startIntro() {
-        console.log('MENU_STARTINTRO');
-
         const str = this.playerNameInputField.text;
 
-        if (!(str.length < 1) && this.activeAstronaut != null) {
+        if (str.length > 0 && this.activeAstronaut !== undefined) {
             this.background.destroy();
             this.introVideo = this.game.add.video('intro', './assets/videos/Intro.mkv');
             if (!this.playerConfig.sound.soundOn) {
@@ -512,7 +376,7 @@ export default class Menu extends Phaser.State {
             this.introVideo.loop = false;
             this.introVideo.onComplete.add(() => this.startGame());
             this.introVideo.addToWorld(400, 300, 0.5, 0.5);
-            this.game.input.keyboard.onUpCallback = (e: KeyboardEvent) => {
+            this.game.input.keyboard.onUpCallback = () => {
                 this.startGame();
             };
             if (this.playerConfig.sound.musicOn) {

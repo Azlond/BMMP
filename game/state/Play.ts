@@ -1,4 +1,4 @@
-import { Button } from '../comp/Button'; // eslint-disable-line
+import { Button } from '../comp/Button';
 import { toolLocations, Tools } from '../comp/tools';
 import { amountElements, charNames, Astronaut } from '../comp/astronaut';
 import { aliens, Alien } from '../comp/alien';
@@ -26,7 +26,7 @@ export default class Play extends Phaser.State {
 
     finalLevel: number;
 
-    cursors: object;
+    cursors: Phaser.CursorKeys;
 
     spaceKey: Phaser.Key;
 
@@ -183,7 +183,7 @@ export default class Play extends Phaser.State {
     collectElement(astronaut: Astronaut, tile: Phaser.Tile) {
         const str = astronaut.key.toString();
         /* check to see if it is actually the astronaut collecting the element and not an alien */
-        if (str.indexOf('char') !== -1) {
+        if (str.includes('char')) {
             this.map.removeTile(tile.x, tile.y, this.layer);
             if (this.playerConfig.sound.soundOn) {
                 this.media.collectElementSound.play();
@@ -201,7 +201,7 @@ export default class Play extends Phaser.State {
     /*
      * collect Oxygen bottles, refill the oxygen tank
      */
-    collectOxygen(astronaut: Astronaut, oxygenBottle: Phaser.Sprite) {
+    collectOxygen(_astronaut: Astronaut, oxygenBottle: Phaser.Sprite) {
         oxygenBottle.kill();
         this.timer.stop();
         if (this.playerConfig.sound.soundOn) {
@@ -219,7 +219,7 @@ export default class Play extends Phaser.State {
     /*
      * called when the player overlaps with the tools
      */
-    collectTools(astronaut: Astronaut, tools: Phaser.Sprite) {
+    collectTools(_astronaut: Astronaut, tools: Phaser.Sprite) {
         if (tools === this.collectpliers) {
             this.nopliers.kill();
             if (this.playerConfig.sound.soundOn) {
@@ -256,7 +256,7 @@ export default class Play extends Phaser.State {
      *
      * lifeTimer is needed to make the player survive the contact after a life has already been lost
      */
-    collideWithAlien(astronaut: Astronaut, alien: Alien) {
+    collideWithAlien(_astronaut: Astronaut, _alien: Alien) {
         if (this.game.time.now > this.lifeTimer) {
             this.lifeCounter -= 1;
             if (this.playerConfig.sound.soundOn) {
@@ -276,15 +276,8 @@ export default class Play extends Phaser.State {
         this.astronaut.body.allowGravity = true;
         this.timer.resume();
 
-        for (let i = 0; i < this.alienGroup.children.length; i++) {
-            const enemy = this.alienGroup.children[i];
-            if (enemy.scale.x === 1) {
-                //@ts-ignore
-                enemy.body.velocity.x = 50;
-            } else {
-                //@ts-ignore
-                enemy.body.velocity.x = -50;
-            }
+        for (const enemy of this.alienGroup.children as Alien[]) {
+            enemy.body.velocity.x = enemy.scale.x === 1 ? 50 : -50;
         }
 
         if (this.rocket.body.y !== 69) {
@@ -387,7 +380,7 @@ export default class Play extends Phaser.State {
      * awards an extra life if the player has less then 3 and has collected all elements
      *
      */
-    hitFinish(astronaut: Astronaut, finish: boolean) {
+    hitFinish(_astronaut: Astronaut, _finish: boolean) {
         if (this.toolsCollected === 3) {
             this.astronaut.kill();
             this.timer.stop();
@@ -487,9 +480,9 @@ export default class Play extends Phaser.State {
         /* player may only collide with platform top, so that it is possible to jump on one from beneath it. */
         this.map.forEach((t: Phaser.Tile) => {
             if (t) {
-                t.collideDown = false; //eslint-disable-line
-                t.collideLeft = false;//eslint-disable-line
-                t.collideRight = false;//eslint-disable-line
+                t.collideDown = false;
+                t.collideLeft = false;
+                t.collideRight = false;
             }
         }, this.game, 0, 0, this.map.width, this.map.height, this.layer);
 
@@ -588,8 +581,6 @@ export default class Play extends Phaser.State {
             font: '30px Raleway',
             fill: '#ffffff'
         });
-        //@ts-ignore
-        window.scoreText = this.scoreText;
         this.scoreText.fixedToCamera = true;
 
         /* adding the invisible Wall to make sure the character can't walk out of the screen on the left side */
@@ -689,12 +680,9 @@ export default class Play extends Phaser.State {
         this.astronaut.body.allowGravity = false;
         this.astronaut.animations.play('stop', 6, true);
 
-        for (let i = 0; i < this.alienGroup.children.length; i++) {
-            const enemy = this.alienGroup.children[i];
-            //@ts-ignore
+        for (const enemy of this.alienGroup.children as Alien[]) {
             enemy.body.velocity.x = 0;
-            if (this.isPaused === true) {
-                //@ts-ignore
+            if (this.isPaused) {
                 enemy.animations.play('stop');
             }
         }
@@ -768,17 +756,17 @@ export default class Play extends Phaser.State {
         this.game.physics.arcade.collide(this.rocket, this.layer);
 
         /* collision between astronaut and rocket/alien */
-        this.game.physics.arcade.collide(this.astronaut, this.rocket, this.hitFinish, null, this);
-        this.game.physics.arcade.overlap(this.astronaut, this.alienGroup, this.collideWithAlien, null, this);
+        this.game.physics.arcade.collide(this.astronaut, this.rocket, this.hitFinish, undefined, this);
+        this.game.physics.arcade.overlap(this.astronaut, this.alienGroup, this.collideWithAlien, undefined, this);
 
         /* collision between astronaut and tools */
         // this.game.physics.arcade.overlap(this.astronaut, this.collectscrewdriver, this.collectTools, null, this);
         // this.game.physics.arcade.overlap(this.astronaut, this.collectwrench, this.collectTools, null, this);
         // this.game.physics.arcade.overlap(this.astronaut, this.collectpliers, this.collectTools, null, this);
-        this.game.physics.arcade.overlap(this.astronaut, this.toolGroup, this.collectTools, null, this);
+        this.game.physics.arcade.overlap(this.astronaut, this.toolGroup, this.collectTools, undefined, this);
 
         /* collision between astronaut and oxygen */
-        this.game.physics.arcade.overlap(this.astronaut, this.oxygenGroup, this.collectOxygen, null, this);
+        this.game.physics.arcade.overlap(this.astronaut, this.oxygenGroup, this.collectOxygen, undefined, this);
 
         /* interaction that must not happen if thethis.game is paused */
         if (!this.isPaused) {
@@ -791,7 +779,6 @@ export default class Play extends Phaser.State {
              */
 
             /* Astronaut going left, backgrounds moving right */
-            //@ts-ignore
             if (this.cursors.left.isDown && this.rocket.body.y === 69) {
                 this.astronaut.body.velocity.x = -175;
                 if (this.astronaut.body.onFloor()) {
@@ -803,7 +790,6 @@ export default class Play extends Phaser.State {
                     this.background1.x += 0.3;
                 }
                 /* Astronaut going right, backgrounds moving left */
-                //@ts-ignore
             } else if (this.cursors.right.isDown && this.rocket.body.y === 69) {
                 this.astronaut.body.velocity.x = 175;
                 this.astronaut.scale.x = 1;
@@ -824,7 +810,6 @@ export default class Play extends Phaser.State {
             }
 
             /* Jumping */
-            //@ts-ignore
             if (this.cursors.up.isDown) {
                 this.astronaut.animations.play('jump', 12, true);
                 if (this.astronaut.body.onFloor()) {
@@ -835,25 +820,18 @@ export default class Play extends Phaser.State {
             /*
              * alien movement and interaction
              */
-            for (let i = 0; i < this.alienGroup.children.length; i++) {
-                const enemy = this.alienGroup.children[i];
-                //@ts-ignore
+            for (const enemy of this.alienGroup.children as Alien[]) {
                 enemy.animations.play('walk');
 
                 /* increase path counter */
-                //@ts-ignore
                 if (enemy.pathCounter >= 0) {
-                    //@ts-ignore
                     enemy.pathCounter++;
                 }
 
                 /* enemy is at its turning point, pathCounter has reached the distance */
-                //@ts-ignore
                 if (enemy.pathCounter >= enemy.distance) {
-                    //@ts-ignore
                     enemy.pathCounter = 0;
                     enemy.scale.x = -enemy.scale.x;
-                    //@ts-ignore
                     enemy.body.velocity.x = -enemy.body.velocity.x;
                 }
 
@@ -863,58 +841,30 @@ export default class Play extends Phaser.State {
                  * timers needed to give the Astronaut the chance to jump over alien. Without the timers, the alien would change direction instantly
                  */
 
-                /* enemy facing right,the Astronaut is within walking distance of the alien and the alien is facing the wrong direction */
-                //@ts-ignore
+                /* enemy facing right, Astronaut is within walking distance but alien faces the wrong way */
                 if (enemy.scale.x === 1 && (this.astronaut.body.x > enemy.body.x - enemy.pathCounter && this.astronaut.body.x < enemy.body.x + (enemy.distance - enemy.pathCounter)) && this.astronaut.body.x < enemy.body.x) {
-                    //@ts-ignore
-
                     if (!enemy.timerLSet) {
-                        //@ts-ignore
-
                         enemy.turnLTimer = this.game.time.now + 100;
-                        //@ts-ignore
-
                         enemy.timerLSet = true;
                     }
-                    //@ts-ignore
 
                     if (this.game.time.now > enemy.turnLTimer) {
                         enemy.scale.x = -enemy.scale.x;
-                        //@ts-ignore
-
                         enemy.pathCounter = enemy.distance - enemy.pathCounter;
-                        //@ts-ignore
-
                         enemy.body.velocity.x = -enemy.body.velocity.x;
-                        //@ts-ignore
-
                         enemy.timerLSet = false;
                     }
-                    /* enemy facing left,the Astronaut is within walking distance of the alien and the alien is facing the wrong direction */
-                    //@ts-ignore
+                /* enemy facing left, Astronaut is within walking distance but alien faces the wrong way */
                 } else if (enemy.scale.x !== 1 && (this.astronaut.body.x > enemy.body.x - (enemy.distance - enemy.pathCounter) && this.astronaut.body.x < enemy.body.x + enemy.pathCounter) && this.astronaut.body.x > enemy.body.x) {
-                    //@ts-ignore
-
                     if (!enemy.timerRSet) {
-                        //@ts-ignore
-
                         enemy.turnRTimer = this.game.time.now + 100;
-                        //@ts-ignore
-
                         enemy.timerRSet = true;
                     }
-                    //@ts-ignore
 
                     if (this.game.time.now > enemy.turnRTimer) {
                         enemy.scale.x = -enemy.scale.x;
-                        //@ts-ignore
-
                         enemy.pathCounter = enemy.distance - enemy.pathCounter;
-                        //@ts-ignore
-
                         enemy.body.velocity.x = -enemy.body.velocity.x;
-                        //@ts-ignore
-
                         enemy.timerRSet = false;
                     }
                 }

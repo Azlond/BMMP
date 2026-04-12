@@ -1,4 +1,4 @@
-import { PlayerNames } from './enums'; //eslint-disable-line
+import { PlayerNames } from './constants';
 /*
  * loading state - preload all images/other assets, so that they're available in-game
  */

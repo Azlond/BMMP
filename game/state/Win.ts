@@ -9,7 +9,7 @@ export default class Win extends Phaser.State {
 
     videoBackground: Phaser.Sprite;
 
-    activeAstronaut: number
+    activeAstronaut: number;
 
     playerConfig: PlayerConfig;
 

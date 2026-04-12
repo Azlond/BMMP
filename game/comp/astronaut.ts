@@ -18,14 +18,14 @@ export class Astronaut extends Phaser.Sprite {
     }
 }
 
-export const amountElements: { [key: string]: number } = {
+export const amountElements: Record<string, number> = {
     level1: 0,
     level2: 32,
     level3: 35,
     level4: 28
 };
 
-export const charNames: { [key: number]: string } = {
+export const charNames: Record<number, string> = {
     0: 'jennifer',
     1: 'patrick',
     2: 'carla',

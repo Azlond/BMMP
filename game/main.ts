@@ -1,4 +1,3 @@
-//import * as Phaser from 'phaser-ce';
 import config from './gameConfig';
 import Loading from './state/Loading';
 import Intro from './state/Intro';
@@ -7,10 +6,6 @@ import Menu from './state/Menu';
 import GameOver from './state/GameOver';
 import Bonus from './state/Bonus';
 import Win from './state/Win';
-/*
- * Start state - first js-file to be loaded
- * creates the game and the various states
- */
 
 class Game extends Phaser.Game {
     constructor() {

@@ -6,14 +6,10 @@ export class Oxygen extends Phaser.Sprite {
     }
 }
 
-export const oxygens: {
-    [key: string]: {
-        amount: number,
-        coordinates: {
-            [key: string]: [number, number]
-        }
-    }
-} = {
+export const oxygens: Record<string, {
+    amount: number;
+    coordinates: Record<string, [number, number]>;
+}> = {
     level1: {
         amount: 3,
         coordinates: {

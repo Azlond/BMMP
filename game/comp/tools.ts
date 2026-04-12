@@ -1,10 +1,10 @@
 export class Tools extends Phaser.Sprite {
-    constructor(game: Phaser.Game, x: number, y: number, frame: any) {
+    constructor(game: Phaser.Game, x: number, y: number, frame: number) {
         super(game, x, y, 'tools', frame);
         game.physics.arcade.enableBody(this);
     }
 }
-export const toolLocations: { [key: string]: number } = {
+export const toolLocations: Record<string, number> = {
     level1PliersX: 170,
     level1PliersY: 140,
 

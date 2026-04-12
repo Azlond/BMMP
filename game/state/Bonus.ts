@@ -145,51 +145,33 @@ export default class Bonus extends Phaser.State {
 
     parseJson(json: Array<[string, number]>) {
         const pName = this.playerConfig.name;
-        let playerExists = false;
+        const existingIndex = json.findIndex(([name]) => name === pName);
 
-        if (json.length === 0) {
-            json.push([pName, this.score]);
-            localStorage.setItem('highScore', JSON.stringify(json));
-        } else {
-            for (let i = 0; i < json.length; i++) {
-                const tArray = json[i];
-                const highScoreName = tArray[0];
-                const playerHighScore = tArray[1];
-
-                if (highScoreName === pName) {
-                    playerExists = true;
-                    if (playerHighScore < this.score) {
-                        json.splice(i, 1);
-                        json.push([pName, this.score]);
-                        localStorage.setItem('highScore', JSON.stringify(json));
-                    }
-                }
-            }
-            if (!playerExists) {
+        if (existingIndex !== -1) {
+            if (json[existingIndex][1] < this.score) {
+                json.splice(existingIndex, 1);
                 json.push([pName, this.score]);
                 localStorage.setItem('highScore', JSON.stringify(json));
             }
+        } else {
+            json.push([pName, this.score]);
+            localStorage.setItem('highScore', JSON.stringify(json));
         }
     }
 
     saveLocal() {
-        const scores: string = localStorage.getItem('highScore');
-        let scoreArray = [];
-        if (scores) {
-            scoreArray = JSON.parse(scores);
-        }
+        const raw = localStorage.getItem('highScore');
+        const scoreArray: Array<[string, number]> = raw ? JSON.parse(raw) : [];
         this.parseJson(scoreArray);
     }
 
     update() {
         if (this.started) {
-            this.game.physics.arcade.collide(this.rocket, this.layer, this.collision, null, this);
+            this.game.physics.arcade.collide(this.rocket, this.layer, this.collision, undefined, this);
             this.game.physics.arcade.collide(this.rocket, this.wallGroup);
 
-            //@ts-ignore
             if (this.cursors.left.isDown) {
                 this.rocket.body.velocity.x = -300;
-                //@ts-ignore
             } else if (this.cursors.right.isDown) {
                 this.rocket.body.velocity.x = 300;
             } else if (this.rocket.body.velocity.x < 50 && this.rocket.body.velocity.x > -50) {
