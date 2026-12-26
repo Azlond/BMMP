@@ -1,32 +1,14 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-	<head>
-		<meta charset="utf-8">
-		<link href='https://fonts.googleapis.com/css?family=Raleway:100' rel='stylesheet' type='text/css'>
-		<title>Guardian of the Earth</title>
-		<style>
-			body {
-				background-image:url('assets/stars.jpg');
-				background-size: cover;
-			}
+    <head>
+        <meta charset="utf-8" />
+        <link href="https://fonts.googleapis.com/css?family=Raleway:100" rel="stylesheet" type="text/css" />
+        <link rel="stylesheet" href="/style.css" />
+        <title>Guardian of the Earth</title>
+        <link rel="icon" type="image/png" href="/favicon.png" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
-				#game {
-				width:800px;
-				margin-left:auto;
-				margin-right:auto;
-				border: 1px solid rgba(255,255,255,0.0);
-				border-radius: 10px;
-				-moz-border-radius: 20px;
-				-webkit-border-radius: 50px;
-				-box-shadow: inset 0px 0px 50px #000;
-				-moz-box-shadow: inset 0px 0px 50px #000;
-				-webkit-box-shadow: inset 0px 0px 50px #000;
-				font-family: 'Raleway', sans-serif;
-			}
-
-		</style>
-		
-		<!-- 
+        <!-- 
 		
 									  	BMMP 2015 PROJECT
 						 A JOINT EFFORT BY STUDENTS FROM THE FACULTIES OF
@@ -151,27 +133,9 @@
                        (//////////////////////      //////////////////////////////(                                         
                        ,,,,,,,,,,,,,,,,,,,,,,,      ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 		 -->
-
-		<script src="js/phaser.min.js"></script>
-
-		<script src="game/comp/alien.js"></script>
-		<script src="game/comp/tools.js"></script>
-		<script src="game/comp/astronaut.js"></script>
-		<script src="game/comp/showLife.js"></script>
-		<script src="game/comp/oxygen.js"></script>
-
-		<script src="game/state/loading.js"></script>
-		<script src="game/state/menu.js"></script>
-		<script src="game/state/intro.js"></script>-
-		<script src="game/state/play.js"></script>
-		<script src="game/state/bonus.js"></script>
-		<script src="game/state/gameOver.js"></script>
-		<script src="game/state/win.js"></script>
-
-		<script src="game/main.js"></script>
-
-	</head>
-	<body>
-		<div id="game"></div>
-	</body>
+    </head>
+    <body>
+        <div id="game"></div>
+        <script type="module" src="/game/main.ts"></script>
+    </body>
 </html>

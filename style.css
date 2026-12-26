@@ -1,0 +1,24 @@
+html,
+body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    background-image: url('/assets/stars.jpg');
+    background-size: cover;
+    overflow: hidden;
+}
+
+/* fills the window - Phaser scales the canvas down to fit and centers it (see the scale config in main.ts) */
+#game {
+    width: 100%;
+    height: 100dvh;
+    /* Phaser centers the canvas with margins - keep them from collapsing through this element */
+    display: flow-root;
+}
+
+/* the canvas is inline by default, which adds a few pixels of line spacing below it */
+#game canvas {
+    display: block;
+}
