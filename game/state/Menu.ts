@@ -9,6 +9,8 @@ export default class Menu extends Phaser.Scene {
     playerButtons: Phaser.GameObjects.Image[];
     menuButtons: Phaser.GameObjects.Image[];
     playerNameInputField: Phaser.GameObjects.Text;
+    nameCursor: Phaser.GameObjects.Rectangle;
+    nameCursorTimer: Phaser.Time.TimerEvent;
 
     musicControl: Phaser.GameObjects.Image;
     soundControl: Phaser.GameObjects.Image;
@@ -59,13 +61,25 @@ export default class Menu extends Phaser.Scene {
             color: '#ffffff'
         });
 
+        /* blinking cursor behind the player name, so it's obvious a name has to be entered */
+        this.nameCursor = this.add.rectangle(0, this.playerNameInputField.y + 5, 2, this.playerNameInputField.height - 8, 0xffffff)
+            .setOrigin(0, 0);
+        this.nameCursorTimer = this.time.addEvent({
+            delay: 530,
+            loop: true,
+            callback: () => this.nameCursor.setVisible(!this.nameCursor.visible)
+        });
+        this.updateNameCursor();
+
         this.keydownHandler = (event: KeyboardEvent) => {
             const playerName = this.playerNameInputField.text;
             if (event.key === 'Backspace') {
                 event.preventDefault();
                 this.playerNameInputField.setText(playerName.slice(0, -1));
+                this.updateNameCursor();
             } else if (/^[a-z]$/i.test(event.key) && playerName.length < 13) {
                 this.playerNameInputField.setText(playerName + event.key.toUpperCase());
+                this.updateNameCursor();
             }
         };
         this.input.keyboard!.on('keydown', this.keydownHandler);
@@ -156,6 +170,17 @@ export default class Menu extends Phaser.Scene {
                 activeAstronaut: this.activeAstronaut
             });
         }
+    }
+
+    /* move the cursor behind the last letter and keep it visible while typing */
+    updateNameCursor() {
+        this.nameCursor.setX(this.playerNameInputField.x + this.playerNameInputField.width + 2);
+        this.nameCursor.setVisible(true);
+        this.nameCursorTimer.reset({
+            delay: 530,
+            loop: true,
+            callback: () => this.nameCursor.setVisible(!this.nameCursor.visible)
+        });
     }
 
     removeKeyupHandler() {
@@ -269,6 +294,8 @@ export default class Menu extends Phaser.Scene {
             this.playerButtons.forEach(b => b.destroy());
             this.menuButtons.forEach(b => b.destroy());
             this.playerNameInputField.destroy();
+            this.nameCursorTimer.remove();
+            this.nameCursor.destroy();
 
             this.introVideo = this.add.video(400, 309, 'intro');
             this.introVideo.setScale(0.5, 0.5)
