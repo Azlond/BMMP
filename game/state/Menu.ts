@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { PlayerNames } from './constants';
+import { playCutscene } from '../comp/cutscene';
 
 export default class Menu extends Phaser.Scene {
     playerConfig: PlayerConfig;
@@ -23,8 +24,8 @@ export default class Menu extends Phaser.Scene {
     activeAstronaut: number;
     introFinished: boolean;
 
-    missionVideo: Phaser.GameObjects.Video;
-    introVideo: Phaser.GameObjects.Video;
+    missionVideo?: Phaser.GameObjects.Video;
+    introVideo?: Phaser.GameObjects.Video;
 
     private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
     private keyupHandler: (() => void) | null = null;
@@ -295,17 +296,14 @@ export default class Menu extends Phaser.Scene {
         this.introVideo?.stop();
         this.introVideo?.destroy();
 
-        this.missionVideo = this.add.video(400, 309, 'mission');
-        this.missionVideo.setScale(0.5, 0.5);
-        if (!this.playerConfig.sound.soundOn) {
-            this.missionVideo.setMute(true);
-        }
-        this.missionVideo.play(false);
+        /* registered before the video starts - playCutscene completes right away if the video is missing */
         this.introFinished = false;
-        this.missionVideo.on('complete', () => this.handleComplete());
-
         this.keyupHandler = () => this.handleComplete();
         this.input.keyboard!.on('keyup', this.keyupHandler);
+
+        this.missionVideo = playCutscene(this, 'mission', !this.playerConfig.sound.soundOn, () =>
+            this.handleComplete()
+        );
     }
 
     startIntro() {
@@ -318,20 +316,15 @@ export default class Menu extends Phaser.Scene {
             this.nameCursorTimer.remove();
             this.nameCursor.destroy();
 
-            this.introVideo = this.add.video(400, 309, 'intro');
-            this.introVideo.setScale(0.5, 0.5);
-            if (!this.playerConfig.sound.soundOn) {
-                this.introVideo.setMute(true);
-            }
-            this.introVideo.play(false);
-            this.introVideo.on('complete', () => this.startGame());
-
-            this.keyupHandler = () => this.startGame();
-            this.input.keyboard!.on('keyup', this.keyupHandler);
-
             if (this.playerConfig.sound.musicOn) {
                 this.media.backgroundMusic.stop();
             }
+
+            /* registered before the video starts - playCutscene completes right away if the video is missing */
+            this.keyupHandler = () => this.startGame();
+            this.input.keyboard!.on('keyup', this.keyupHandler);
+
+            this.introVideo = playCutscene(this, 'intro', !this.playerConfig.sound.soundOn, () => this.startGame());
         }
     }
 }
