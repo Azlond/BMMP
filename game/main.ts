@@ -9,10 +9,16 @@ import Bonus from './scenes/Bonus';
 import Win from './scenes/Win';
 
 const game = new Phaser.Game({
-    width: config.width,
-    height: config.height,
     type: Phaser.AUTO,
     parent: 'game',
+    scale: {
+        width: config.width,
+        height: config.height,
+        /* shrinks to fit small windows, but never grows beyond the size the artwork was made for */
+        mode: Phaser.Scale.FIT,
+        max: { width: config.width, height: config.height },
+        autoCenter: Phaser.Scale.CENTER_BOTH
+    },
     physics: {
         default: 'arcade',
         arcade: {
