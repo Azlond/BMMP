@@ -1,8 +1,9 @@
 import * as Phaser from 'phaser';
+import { SCENES } from './keys';
 
 export default class GameOver extends Phaser.Scene {
     constructor() {
-        super({ key: 'gameOver' });
+        super({ key: SCENES.gameOver });
     }
 
     create() {
@@ -14,6 +15,6 @@ export default class GameOver extends Phaser.Scene {
             .setInteractive({ useHandCursor: true });
         restartButton.on('pointerover', () => restartButton.setFrame(1));
         restartButton.on('pointerout', () => restartButton.setFrame(0));
-        restartButton.on('pointerdown', () => this.scene.start('menu'));
+        restartButton.on('pointerdown', () => this.scene.start(SCENES.menu));
     }
 }

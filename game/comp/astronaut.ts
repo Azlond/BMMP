@@ -3,8 +3,8 @@ import * as Phaser from 'phaser';
 export class Astronaut extends Phaser.Physics.Arcade.Sprite {
     collected: number;
 
-    constructor(scene: Phaser.Scene, x: number, y: number, activeAstronaut: string) {
-        super(scene, x, y, activeAstronaut);
+    constructor(scene: Phaser.Scene, x: number, y: number, textureKey: string) {
+        super(scene, x, y, textureKey);
         scene.add.existing(this);
         scene.physics.add.existing(this);
 
@@ -15,17 +15,3 @@ export class Astronaut extends Phaser.Physics.Arcade.Sprite {
         this.collected = 0;
     }
 }
-
-export const amountElements: Record<string, number> = {
-    level1: 0,
-    level2: 32,
-    level3: 35,
-    level4: 28
-};
-
-export const charNames: Record<number, string> = {
-    0: 'jennifer',
-    1: 'patrick',
-    2: 'carla',
-    3: 'hector'
-};

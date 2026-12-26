@@ -1,8 +1,10 @@
 import * as Phaser from 'phaser';
-import { PlayerNames } from './constants';
 import { playButtonSound, startMusic, stopMusic, toggleMusic, toggleSound } from '../core/audio';
 import { playCutscene } from '../core/cutscene';
+import { VIDEOS } from '../core/assets';
 import { type GameState, getGameState } from '../core/gameState';
+import { ASTRONAUTS } from '../data/astronauts';
+import { SCENES } from './keys';
 
 export default class Menu extends Phaser.Scene {
     state: GameState;
@@ -31,7 +33,7 @@ export default class Menu extends Phaser.Scene {
     private keyupHandler: (() => void) | null = null;
 
     constructor() {
-        super({ key: 'menu' });
+        super({ key: SCENES.menu });
     }
 
     create() {
@@ -85,9 +87,9 @@ export default class Menu extends Phaser.Scene {
         const imageWidth = 153;
         const marginLeft = 93.5 + imageWidth / 2;
         const paddingBetween = 1;
-        this.playerButtons = Object.values(PlayerNames).map((name, index) =>
+        this.playerButtons = ASTRONAUTS.map(({ menuKey }, index) =>
             this.add
-                .image(marginLeft + index * imageWidth * paddingBetween, 309, name)
+                .image(marginLeft + index * imageWidth * paddingBetween, 309, menuKey)
                 .setFrame(0)
                 .setInteractive({ useHandCursor: true })
                 .on('pointerdown', () => this.highlightButton(index))
@@ -154,7 +156,7 @@ export default class Menu extends Phaser.Scene {
             this.state.playerName = this.playerNameInputField.text;
             this.introFinished = true;
             this.missionVideo?.stop();
-            this.scene.start('play');
+            this.scene.start(SCENES.play);
         }
     }
 
@@ -275,7 +277,7 @@ export default class Menu extends Phaser.Scene {
         this.keyupHandler = () => this.handleComplete();
         this.input.keyboard!.on('keyup', this.keyupHandler);
 
-        this.missionVideo = playCutscene(this, 'mission', () => this.handleComplete());
+        this.missionVideo = playCutscene(this, VIDEOS.mission, () => this.handleComplete());
     }
 
     startIntro() {
@@ -294,7 +296,7 @@ export default class Menu extends Phaser.Scene {
             this.keyupHandler = () => this.startGame();
             this.input.keyboard!.on('keyup', this.keyupHandler);
 
-            this.introVideo = playCutscene(this, 'intro', () => this.startGame());
+            this.introVideo = playCutscene(this, VIDEOS.intro, () => this.startGame());
         }
     }
 }

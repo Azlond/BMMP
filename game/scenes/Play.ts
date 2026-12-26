@@ -1,12 +1,16 @@
 import * as Phaser from 'phaser';
 import { Button } from '../comp/Button';
-import { toolLocations, Tools } from '../comp/tools';
-import { amountElements, charNames, Astronaut } from '../comp/astronaut';
-import { aliens, Alien, ALIEN_SPEED } from '../comp/alien';
-import { oxygens, Oxygen } from '../comp/oxygen';
+import { Tool } from '../comp/tool';
+import { Astronaut } from '../comp/astronaut';
+import { Alien, ALIEN_SPEED } from '../comp/alien';
+import { Oxygen } from '../comp/oxygen';
 import { playButtonSound, playSfx, SFX, startMusic, stopMusic, toggleMusic, toggleSound } from '../core/audio';
+import type { TextureKey } from '../core/assets';
 import { playCutscene } from '../core/cutscene';
 import { getGameState } from '../core/gameState';
+import { type AstronautConfig, cutsceneKey, getAstronaut } from '../data/astronauts';
+import { FINAL_LEVEL, getLevel, type LevelConfig, levelKeys, TOOLS, type ToolName } from '../data/levels';
+import { SCENES } from './keys';
 
 /** Tile index of the collectible elements in the level tilemaps */
 const ELEMENT_TILE = 40;
@@ -16,6 +20,13 @@ const FRAME_MS = 1000 / 60;
 const DEPTH_TOOLBAR = 10;
 const DEPTH_HUD = 11;
 const DEPTH_PAUSE_MENU = 50;
+
+/** frames in the tools sprite sheet, and the slot in the toolbar that shows whether a tool was collected */
+const TOOL_SPRITES: Record<ToolName, { frame: number; slotFrame: number; slotX: number }> = {
+    pliers: { frame: 1, slotFrame: 0, slotX: 690 },
+    wrench: { frame: 5, slotFrame: 4, slotX: 720 },
+    screwdriver: { frame: 3, slotFrame: 2, slotX: 755 }
+};
 
 type ArcadeObject =
     | Phaser.Types.Physics.Arcade.GameObjectWithBody
@@ -36,10 +47,10 @@ interface PlayData {
  * Every level (and every retry of a level) is a fresh restart of this scene.
  */
 export default class Play extends Phaser.Scene {
-    activeAstronaut: number;
+    astronautConfig: AstronautConfig;
 
     levelNumber: number;
-    finalLevel = 4;
+    level: LevelConfig;
     lifeCounter: number;
     /** score when the level started - restored when the level is retried */
     oldScore: number;
@@ -60,7 +71,7 @@ export default class Play extends Phaser.Scene {
     toolGroup: Phaser.GameObjects.Group;
     oxygenGroup: Phaser.GameObjects.Group;
     /** HUD placeholder icon for each collectible tool */
-    toolSlots: Map<Tools, { icon: Phaser.GameObjects.Image; x: number }>;
+    toolSlots: Map<Tool, { icon: Phaser.GameObjects.Image; x: number }>;
     toolsCollected: number;
 
     scoreText: Phaser.GameObjects.Text;
@@ -87,7 +98,7 @@ export default class Play extends Phaser.Scene {
     soundControl: Button;
 
     constructor() {
-        super({ key: 'play' });
+        super({ key: SCENES.play });
     }
 
     init(data: PlayData) {
@@ -95,8 +106,9 @@ export default class Play extends Phaser.Scene {
         if (astronaut === undefined) {
             throw new Error('No astronaut selected');
         }
-        this.activeAstronaut = astronaut;
+        this.astronautConfig = getAstronaut(astronaut);
         this.levelNumber = data.levelNumber ?? 1;
+        this.level = getLevel(this.levelNumber);
         this.lifeCounter = data.lifeCounter ?? 3;
         this.oldScore = data.score ?? 0;
     }
@@ -137,23 +149,19 @@ export default class Play extends Phaser.Scene {
     }
 
     createLevel() {
-        const level = `level${this.levelNumber}`;
+        const keys = levelKeys(this.levelNumber);
 
         /* backgrounds, moved with a parallax effect while walking */
-        this.background3 = this.add.image(0, 0, `${level}background3`).setOrigin(0, 0);
-        this.background2 = this.add.image(0, 0, `${level}background2`).setOrigin(0, 0);
-        this.background1 = this.add.image(-15, 0, `${level}background1`).setOrigin(0, 0);
+        const [back, middle, front] = keys.backgrounds;
+        this.background3 = this.add.image(0, 0, back).setOrigin(0, 0);
+        this.background2 = this.add.image(0, 0, middle).setOrigin(0, 0);
+        this.background1 = this.add.image(-15, 0, front).setOrigin(0, 0);
 
-        /* tilemap - the tileset names need to match the ones used in the Tiled JSON and Loading.ts */
-        this.map = this.make.tilemap({ key: level });
-        const tileset = this.map.addTilesetImage(`${level}_tilemap`, `${level}_tilemap`)!;
-        const groundTileset = this.map.addTilesetImage(`${level}_tilemap_ground`, `${level}_tilemap_ground`)!;
-        this.layer = this.map.createLayer(
-            'Kachelebene 1',
-            [tileset, groundTileset],
-            0,
-            0
-        ) as Phaser.Tilemaps.TilemapLayer;
+        this.map = this.make.tilemap({ key: keys.tilemap });
+        const tileset = this.map.addTilesetImage(keys.tileset)!;
+        const groundTileset = this.map.addTilesetImage(keys.groundTileset)!;
+        /* a plain TilemapLayer - only createLayer(..., gpu = true) returns a TilemapGPULayer */
+        this.layer = this.map.createLayer('Kachelebene 1', [tileset, groundTileset]) as Phaser.Tilemaps.TilemapLayer;
 
         /* platforms: only collide from above, so it is possible to jump on them from beneath */
         this.map.setCollisionBetween(1, 39, true, true, this.layer);
@@ -177,29 +185,19 @@ export default class Play extends Phaser.Scene {
         this.cameras.main.setBounds(0, 0, this.map.widthInPixels, this.map.heightInPixels);
         this.physics.world.setBounds(0, 0, this.map.widthInPixels, this.map.heightInPixels);
 
-        /* tool placeholder icons in the toolbar */
-        const pliersSlot = this.addHudImage(690, 10, 'tools', 0);
-        const wrenchSlot = this.addHudImage(720, 10, 'tools', 4);
-        const screwdriverSlot = this.addHudImage(755, 10, 'tools', 2);
+        /* collectible tools, and their placeholder icons in the toolbar */
+        this.toolGroup = this.add.group();
+        this.toolSlots = new Map();
+        for (const name of TOOLS) {
+            const { frame, slotFrame, slotX } = TOOL_SPRITES[name];
+            const [x, y] = this.level.tools[name];
+            const tool = new Tool(this, x, y, frame);
+            this.toolGroup.add(tool);
+            this.toolSlots.set(tool, { icon: this.addHudImage(slotX, 10, 'tools', slotFrame), x: slotX });
+        }
 
-        /* collectible tools */
-        const pliers = new Tools(this, toolLocations[`${level}PliersX`], toolLocations[`${level}PliersY`], 1);
-        const wrench = new Tools(this, toolLocations[`${level}WrenchX`], toolLocations[`${level}WrenchY`], 5);
-        const screwdriver = new Tools(this, toolLocations[`${level}ScrewX`], toolLocations[`${level}ScrewY`], 3);
-        this.toolGroup = this.add.group([pliers, wrench, screwdriver]);
-        this.toolSlots = new Map([
-            [pliers, { icon: pliersSlot, x: 690 }],
-            [wrench, { icon: wrenchSlot, x: 720 }],
-            [screwdriver, { icon: screwdriverSlot, x: 755 }]
-        ]);
-
-        /* rocket at the end of the level - level 1 is shorter than the others */
-        this.rocket = this.physics.add.sprite(
-            this.levelNumber === 1 ? 2246 : 4646,
-            69,
-            `rocket${this.activeAstronaut}`,
-            0
-        );
+        /* rocket at the end of the level */
+        this.rocket = this.physics.add.sprite(this.level.rocketX, 69, this.astronautConfig.rocketKey, 0);
         this.rocket.setOrigin(0, 0);
         const rocketBody = this.rocket.body as Phaser.Physics.Arcade.Body;
         rocketBody.updateFromGameObject();
@@ -207,7 +205,7 @@ export default class Play extends Phaser.Scene {
         rocketBody.immovable = true;
 
         /* astronaut */
-        const charKey = `char${this.activeAstronaut}`;
+        const charKey = this.astronautConfig.spriteKey;
         this.astronaut = new Astronaut(this, 100, 440, charKey);
         if (!this.anims.exists(`${charKey}-walk`)) {
             /* the Phaser CE version defined these with 26fps, but always played them with 6fps (walk) and 12fps (jump) */
@@ -266,9 +264,7 @@ export default class Play extends Phaser.Scene {
             });
         }
         this.alienGroup = this.add.group();
-        const alienInfo = aliens[level];
-        for (let i = 1; i <= alienInfo.amount; i++) {
-            const [x, y, distance] = alienInfo.coordinates[`alien${i}`];
+        for (const [x, y, distance] of this.level.aliens) {
             const alien = new Alien(this, x, y, distance);
             alien.anims.play('alien-walk');
             this.alienGroup.add(alien);
@@ -276,9 +272,7 @@ export default class Play extends Phaser.Scene {
 
         /* oxygen bottles */
         this.oxygenGroup = this.add.group();
-        const oxygenInfo = oxygens[level];
-        for (let i = 1; i <= oxygenInfo.amount; i++) {
-            const [x, y] = oxygenInfo.coordinates[`oxygen${i}`];
+        for (const [x, y] of this.level.oxygen) {
             this.oxygenGroup.add(new Oxygen(this, x, y));
         }
 
@@ -308,7 +302,7 @@ export default class Play extends Phaser.Scene {
         this.physics.add.collider(this.rocket, this.layer);
         this.physics.add.collider(this.astronaut, this.rocket, () => this.hitFinish());
         this.physics.add.overlap(this.astronaut, this.alienGroup, () => this.collideWithAlien());
-        this.physics.add.overlap(this.astronaut, this.toolGroup, (_a, tool) => this.collectTools(tool as Tools));
+        this.physics.add.overlap(this.astronaut, this.toolGroup, (_a, tool) => this.collectTool(tool as Tool));
         this.physics.add.overlap(this.astronaut, this.oxygenGroup, (_a, bottle) =>
             this.collectOxygen(bottle as Oxygen)
         );
@@ -321,7 +315,7 @@ export default class Play extends Phaser.Scene {
         );
     }
 
-    addHudImage(x: number, y: number, key: string, frame?: number): Phaser.GameObjects.Image {
+    addHudImage(x: number, y: number, key: TextureKey, frame?: number): Phaser.GameObjects.Image {
         return this.add.image(x, y, key, frame).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH_HUD);
     }
 
@@ -342,7 +336,7 @@ export default class Play extends Phaser.Scene {
         this.oxygenTank.setFrame(this.oxygenCounter);
         this.oxygenCounter -= 1;
         this.timer = this.time.addEvent({
-            delay: this.levelNumber === 1 ? 5000 : 3000,
+            delay: this.level.oxygenInterval,
             callback: this.changeDisplay,
             callbackScope: this,
             loop: true
@@ -376,7 +370,7 @@ export default class Play extends Phaser.Scene {
             return false;
         }
         playSfx(this, SFX.gameOver);
-        this.scene.start('gameOver');
+        this.scene.start(SCENES.gameOver);
         return true;
     }
 
@@ -395,7 +389,7 @@ export default class Play extends Phaser.Scene {
         this.refillOxygen();
     }
 
-    collectTools(tool: Tools) {
+    collectTool(tool: Tool) {
         const slot = this.toolSlots.get(tool);
         if (!slot) return;
         tool.disableBody(true, true);
@@ -417,7 +411,7 @@ export default class Play extends Phaser.Scene {
 
     /* astronaut touches the rocket - level is finished if all tools have been collected */
     hitFinish() {
-        if (this.toolsCollected !== 3 || this.rocketLaunched) {
+        if (this.toolsCollected !== TOOLS.length || this.rocketLaunched) {
             return;
         }
         this.rocketLaunched = true;
@@ -433,7 +427,7 @@ export default class Play extends Phaser.Scene {
         this.score += 25;
         this.scoreText.setText(String(this.score));
 
-        if (this.astronaut.collected === amountElements[`level${this.levelNumber}`] && this.lifeCounter < 3) {
+        if (this.astronaut.collected === this.level.elements && this.lifeCounter < 3) {
             this.lifeCounter += 1;
             this.showLife(this.lifeCounter);
         }
@@ -447,14 +441,14 @@ export default class Play extends Phaser.Scene {
         this.closePauseMenu();
         this.pauseMenuActive = false;
 
-        if (this.levelNumber < this.finalLevel) {
+        if (this.levelNumber < FINAL_LEVEL) {
             this.videoOn = true;
-            const key = `${charNames[this.activeAstronaut]}animation${this.levelNumber}`;
+            const key = cutsceneKey(this.astronautConfig, this.levelNumber);
             this.cutScene = playCutscene(this, key, () => this.endLevel());
         } else {
             /* award points for remaining lives */
             this.score += 50 * this.lifeCounter;
-            this.scene.start('bonus', { score: this.score });
+            this.scene.start(SCENES.bonus, { score: this.score });
         }
     }
 
@@ -486,7 +480,7 @@ export default class Play extends Phaser.Scene {
         this.pauseMenuActive = false;
         this.physics.pause();
         this.time.paused = true;
-        this.astronaut.anims.play(`char${this.activeAstronaut}-stop`, true);
+        this.astronaut.anims.play(`${this.astronautConfig.spriteKey}-stop`, true);
         for (const enemy of this.alienGroup.getChildren() as Alien[]) {
             enemy.anims.play('alien-stop');
         }
@@ -558,7 +552,7 @@ export default class Play extends Phaser.Scene {
     }
 
     quitGame() {
-        this.scene.start('intro');
+        this.scene.start(SCENES.intro);
     }
 
     changeMusicOnPauseMenu() {
@@ -609,7 +603,7 @@ export default class Play extends Phaser.Scene {
 
     moveAstronaut(step: number) {
         const body = this.astronaut.body as Phaser.Physics.Arcade.Body;
-        const charKey = `char${this.activeAstronaut}`;
+        const charKey = this.astronautConfig.spriteKey;
 
         if (this.cursors.left.isDown) {
             /* astronaut going left, backgrounds moving right */
@@ -629,7 +623,7 @@ export default class Play extends Phaser.Scene {
             if (body.onFloor()) {
                 this.astronaut.anims.play(`${charKey}-walk`, true);
             }
-            if (body.x < (this.levelNumber === 1 ? 2200 : 4600)) {
+            if (body.x < this.level.parallaxLimit) {
                 this.background2.x -= 0.25 * step;
                 this.background1.x -= 0.3 * step;
             }

@@ -1,5 +1,7 @@
 import * as Phaser from 'phaser';
+import { BONUS_LEVEL } from '../core/assets';
 import { getGameState } from '../core/gameState';
+import { SCENES } from './keys';
 
 /** Tile index of the finish line in the bonus tilemap */
 const FINISH_TILE = 41;
@@ -19,7 +21,7 @@ export default class Bonus extends Phaser.Scene {
     score: number;
 
     constructor() {
-        super({ key: 'bonus' });
+        super({ key: SCENES.bonus });
     }
 
     init(data: { score: number }) {
@@ -37,15 +39,11 @@ export default class Bonus extends Phaser.Scene {
 
         this.add.image(0, 0, 'bonusLevelBackground').setOrigin(0, 0);
 
-        this.map = this.make.tilemap({ key: 'bonusLevel' });
-        const tileset = this.map.addTilesetImage('bonusLevel_tilemap', 'bonusLevel_tilemap')!;
-        const finishTileset = this.map.addTilesetImage('bonusLevel_tilemap_finish', 'bonusLevel_tilemap_finish')!;
-        this.layer = this.map.createLayer(
-            'Kachelebene 1',
-            [tileset, finishTileset],
-            0,
-            0
-        ) as Phaser.Tilemaps.TilemapLayer;
+        this.map = this.make.tilemap({ key: BONUS_LEVEL.tilemap });
+        const tileset = this.map.addTilesetImage(BONUS_LEVEL.tileset)!;
+        const finishTileset = this.map.addTilesetImage(BONUS_LEVEL.finishTileset)!;
+        /* a plain TilemapLayer - only createLayer(..., gpu = true) returns a TilemapGPULayer */
+        this.layer = this.map.createLayer('Kachelebene 1', [tileset, finishTileset]) as Phaser.Tilemaps.TilemapLayer;
         this.map.setCollisionBetween(1, 40, true, true, this.layer);
 
         this.cameras.main.setBounds(0, 0, this.map.widthInPixels, this.map.heightInPixels);
@@ -161,7 +159,7 @@ export default class Bonus extends Phaser.Scene {
 
         if (rocketBody.y <= -100 && !this.won) {
             this.won = true;
-            this.scene.start('win');
+            this.scene.start(SCENES.win);
         }
     }
 }
