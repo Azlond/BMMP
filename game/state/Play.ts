@@ -15,7 +15,11 @@ const DEPTH_TOOLBAR = 10;
 const DEPTH_HUD = 11;
 const DEPTH_PAUSE_MENU = 50;
 
-type ArcadeObject = Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Physics.Arcade.Body | Phaser.Physics.Arcade.StaticBody | Phaser.Tilemaps.Tile;
+type ArcadeObject =
+    | Phaser.Types.Physics.Arcade.GameObjectWithBody
+    | Phaser.Physics.Arcade.Body
+    | Phaser.Physics.Arcade.StaticBody
+    | Phaser.Tilemaps.Tile;
 
 interface PlayData {
     playerConfig: PlayerConfig;
@@ -123,7 +127,9 @@ export default class Play extends Phaser.Scene {
         this.input.keyboard!.on('keydown-SPACE', () => this.onSpace());
 
         /* prevents the pause menu from opening right after a cutscene was skipped */
-        this.time.delayedCall(300, () => { this.pauseMenuActive = true; });
+        this.time.delayedCall(300, () => {
+            this.pauseMenuActive = true;
+        });
 
         if (this.playerConfig.sound.musicOn && !this.media.backgroundMusic.isPlaying) {
             this.media.backgroundMusic.play({ loop: true });
@@ -145,15 +151,29 @@ export default class Play extends Phaser.Scene {
         this.map = this.make.tilemap({ key: level });
         const tileset = this.map.addTilesetImage(`${level}_tilemap`, `${level}_tilemap`)!;
         const groundTileset = this.map.addTilesetImage(`${level}_tilemap_ground`, `${level}_tilemap_ground`)!;
-        this.layer = this.map.createLayer('Kachelebene 1', [tileset, groundTileset], 0, 0) as Phaser.Tilemaps.TilemapLayer;
+        this.layer = this.map.createLayer(
+            'Kachelebene 1',
+            [tileset, groundTileset],
+            0,
+            0
+        ) as Phaser.Tilemaps.TilemapLayer;
 
         /* platforms: only collide from above, so it is possible to jump on them from beneath */
         this.map.setCollisionBetween(1, 39, true, true, this.layer);
-        this.map.forEachTile((t: Phaser.Tilemaps.Tile) => {
-            t.collideDown = false;
-            t.collideLeft = false;
-            t.collideRight = false;
-        }, this, 0, 0, this.map.width, this.map.height, { isColliding: true }, this.layer);
+        this.map.forEachTile(
+            (t: Phaser.Tilemaps.Tile) => {
+                t.collideDown = false;
+                t.collideLeft = false;
+                t.collideRight = false;
+            },
+            this,
+            0,
+            0,
+            this.map.width,
+            this.map.height,
+            { isColliding: true },
+            this.layer
+        );
         /* ground: collides on all sides */
         this.map.setCollision(41, true, true, this.layer);
 
@@ -177,7 +197,12 @@ export default class Play extends Phaser.Scene {
         ]);
 
         /* rocket at the end of the level - level 1 is shorter than the others */
-        this.rocket = this.physics.add.sprite(this.levelNumber === 1 ? 2246 : 4646, 69, `rocket${this.activeAstronaut}`, 0);
+        this.rocket = this.physics.add.sprite(
+            this.levelNumber === 1 ? 2246 : 4646,
+            69,
+            `rocket${this.activeAstronaut}`,
+            0
+        );
         this.rocket.setOrigin(0, 0);
         const rocketBody = this.rocket.body as Phaser.Physics.Arcade.Body;
         rocketBody.updateFromGameObject();
@@ -189,17 +214,37 @@ export default class Play extends Phaser.Scene {
         this.astronaut = new Astronaut(this, 100, 440, charKey);
         if (!this.anims.exists(`${charKey}-walk`)) {
             /* the Phaser CE version defined these with 26fps, but always played them with 6fps (walk) and 12fps (jump) */
-            this.anims.create({ key: `${charKey}-walk`, frames: this.anims.generateFrameNumbers(charKey, { start: 1, end: 5 }), frameRate: 6, repeat: -1 });
-            this.anims.create({ key: `${charKey}-jump`, frames: this.anims.generateFrameNumbers(charKey, { start: 6, end: 23 }), frameRate: 12, repeat: -1 });
-            this.anims.create({ key: `${charKey}-stop`, frames: this.anims.generateFrameNumbers(charKey, { frames: [0] }), frameRate: 6, repeat: -1 });
+            this.anims.create({
+                key: `${charKey}-walk`,
+                frames: this.anims.generateFrameNumbers(charKey, { start: 1, end: 5 }),
+                frameRate: 6,
+                repeat: -1
+            });
+            this.anims.create({
+                key: `${charKey}-jump`,
+                frames: this.anims.generateFrameNumbers(charKey, { start: 6, end: 23 }),
+                frameRate: 12,
+                repeat: -1
+            });
+            this.anims.create({
+                key: `${charKey}-stop`,
+                frames: this.anims.generateFrameNumbers(charKey, { frames: [0] }),
+                frameRate: 6,
+                repeat: -1
+            });
         }
         this.cameras.main.startFollow(this.astronaut);
 
         /* score */
         this.addHudImage(9, 10, 'elementScore');
-        this.scoreText = this.add.text(45, 12, String(this.score), {
-            fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff'
-        }).setScrollFactor(0).setDepth(DEPTH_HUD);
+        this.scoreText = this.add
+            .text(45, 12, String(this.score), {
+                fontFamily: 'Raleway',
+                fontSize: '30px',
+                color: '#ffffff'
+            })
+            .setScrollFactor(0)
+            .setDepth(DEPTH_HUD);
 
         /* invisible wall, so the astronaut can't walk out of the level on the left side */
         this.wall = this.physics.add.sprite(-10, 0, 'invisWall').setOrigin(0, 0);
@@ -210,8 +255,18 @@ export default class Play extends Phaser.Scene {
 
         /* aliens */
         if (!this.anims.exists('alien-walk')) {
-            this.anims.create({ key: 'alien-walk', frames: this.anims.generateFrameNumbers('alien', { start: 0, end: 7 }), frameRate: 7, repeat: -1 });
-            this.anims.create({ key: 'alien-stop', frames: this.anims.generateFrameNumbers('alien', { frames: [0] }), frameRate: 7, repeat: -1 });
+            this.anims.create({
+                key: 'alien-walk',
+                frames: this.anims.generateFrameNumbers('alien', { start: 0, end: 7 }),
+                frameRate: 7,
+                repeat: -1
+            });
+            this.anims.create({
+                key: 'alien-stop',
+                frames: this.anims.generateFrameNumbers('alien', { frames: [0] }),
+                frameRate: 7,
+                repeat: -1
+            });
         }
         this.alienGroup = this.add.group();
         const alienInfo = aliens[level];
@@ -233,7 +288,12 @@ export default class Play extends Phaser.Scene {
         /* oxygen tank display */
         if (!this.anims.exists('tank-blink-3')) {
             for (let i = 1; i <= 3; i++) {
-                this.anims.create({ key: `tank-blink-${i}`, frames: this.anims.generateFrameNumbers('tank', { frames: [i, 0] }), frameRate: 5, repeat: -1 });
+                this.anims.create({
+                    key: `tank-blink-${i}`,
+                    frames: this.anims.generateFrameNumbers('tank', { frames: [i, 0] }),
+                    frameRate: 5,
+                    repeat: -1
+                });
             }
         }
         this.oxygenTank = this.add.sprite(750, 510, 'tank').setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH_HUD);
@@ -252,7 +312,9 @@ export default class Play extends Phaser.Scene {
         this.physics.add.collider(this.astronaut, this.rocket, () => this.hitFinish());
         this.physics.add.overlap(this.astronaut, this.alienGroup, () => this.collideWithAlien());
         this.physics.add.overlap(this.astronaut, this.toolGroup, (_a, tool) => this.collectTools(tool as Tools));
-        this.physics.add.overlap(this.astronaut, this.oxygenGroup, (_a, bottle) => this.collectOxygen(bottle as Oxygen));
+        this.physics.add.overlap(this.astronaut, this.oxygenGroup, (_a, bottle) =>
+            this.collectOxygen(bottle as Oxygen)
+        );
         /* elements are non-colliding tiles, a collider would never see them */
         this.physics.add.overlap(
             this.astronaut,
@@ -450,8 +512,22 @@ export default class Play extends Phaser.Scene {
         const menu = this.add.container(400, 300).setDepth(DEPTH_PAUSE_MENU);
         menu.add(this.add.image(0, 0, 'pauseBackground'));
 
-        this.musicControl = new Button(this, 75, -165, this.playerConfig.sound.musicOn ? 1 : 0, () => this.changeMusicOnPauseMenu(), 'controlSound');
-        this.soundControl = new Button(this, -20, -70, this.playerConfig.sound.soundOn ? 1 : 0, () => this.changeSoundOnPauseMenu(), 'controlSound');
+        this.musicControl = new Button(
+            this,
+            75,
+            -165,
+            this.playerConfig.sound.musicOn ? 1 : 0,
+            () => this.changeMusicOnPauseMenu(),
+            'controlSound'
+        );
+        this.soundControl = new Button(
+            this,
+            -20,
+            -70,
+            this.playerConfig.sound.soundOn ? 1 : 0,
+            () => this.changeSoundOnPauseMenu(),
+            'controlSound'
+        );
         menu.add([
             this.musicControl.getButton(),
             this.soundControl.getButton(),
@@ -619,9 +695,7 @@ export default class Play extends Phaser.Scene {
                 enemy.turnAround();
             }
 
-            if (enemy.facingRight &&
-                astronautX > enemyBody.x - enemy.pathCounter &&
-                astronautX < enemyBody.x) {
+            if (enemy.facingRight && astronautX > enemyBody.x - enemy.pathCounter && astronautX < enemyBody.x) {
                 /* facing right, astronaut is behind on the left */
                 if (!enemy.timerLSet) {
                     enemy.turnLTimer = this.time.now + 100;
@@ -632,9 +706,7 @@ export default class Play extends Phaser.Scene {
                     enemy.pathCounter = enemy.distance - enemy.pathCounter;
                     enemy.timerLSet = false;
                 }
-            } else if (!enemy.facingRight &&
-                astronautX < enemyBody.x + enemy.pathCounter &&
-                astronautX > enemyBody.x) {
+            } else if (!enemy.facingRight && astronautX < enemyBody.x + enemy.pathCounter && astronautX > enemyBody.x) {
                 /* facing left, astronaut is behind on the right */
                 if (!enemy.timerRSet) {
                     enemy.turnRTimer = this.time.now + 100;

@@ -2,23 +2,16 @@
     "name": "bmmp",
     "version": "1.1.0",
     "description": "Blockpraktikum Multimediaprogrammierung 2015 - Guardian of the Earth",
-    "main": "index.html",
+    "homepage": "https://github.com/Azlond/BMMP#readme",
+    "bugs": {
+        "url": "https://github.com/Azlond/BMMP/issues"
+    },
+    "author": "Jan Kaiser",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/Azlond/BMMP.git"
     },
-    "author": "Jan Kaiser",
-    "bugs": {
-        "url": "https://github.com/Azlond/BMMP/issues"
-    },
-    "homepage": "https://github.com/Azlond/BMMP#readme",
-    "devDependencies": {
-        "@types/node": "^26.6.12",
-        "oxfmt": "^0.84.0",
-        "oxlint": "^1.99.0",
-        "typescript": "^7.1.2",
-        "vite": "^8.4.6"
-    },
+    "main": "index.html",
     "scripts": {
         "dev": "vite",
         "build": "tsc --noEmit && vite build",
@@ -28,5 +21,12 @@
     },
     "dependencies": {
         "phaser": "^4.3.0"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.12",
+        "oxfmt": "^0.84.0",
+        "oxlint": "^1.99.0",
+        "typescript": "^7.1.2",
+        "vite": "^8.4.6"
     }
 }

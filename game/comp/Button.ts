@@ -4,17 +4,8 @@ import * as Phaser from 'phaser';
 export class Button {
     private image: Phaser.GameObjects.Image;
 
-    constructor(
-        scene: Phaser.Scene,
-        x: number,
-        y: number,
-        frame: number,
-        cb: () => void,
-        keyName: string
-    ) {
-        this.image = scene.add.image(x, y, keyName, frame)
-            .setOrigin(0, 0)
-            .setInteractive({ useHandCursor: true });
+    constructor(scene: Phaser.Scene, x: number, y: number, frame: number, cb: () => void, keyName: string) {
+        this.image = scene.add.image(x, y, keyName, frame).setOrigin(0, 0).setInteractive({ useHandCursor: true });
         this.image.on('pointerdown', cb);
     }
 

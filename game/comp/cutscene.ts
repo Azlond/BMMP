@@ -17,7 +17,8 @@ export function playCutscene(
         return undefined;
     }
 
-    const video = scene.add.video(config.width / 2, config.height / 2, key)
+    const video = scene.add
+        .video(config.width / 2, config.height / 2, key)
         .setScrollFactor(0)
         .setDepth(100);
 

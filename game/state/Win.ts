@@ -36,7 +36,8 @@ export default class Win extends Phaser.Scene {
 
         this.add.image(0, 0, 'win').setOrigin(0, 0);
 
-        const restartButton = this.add.image(345.5, 570, 'restartButton', 0)
+        const restartButton = this.add
+            .image(345.5, 570, 'restartButton', 0)
             .setOrigin(0, 0)
             .setInteractive({ useHandCursor: true });
         restartButton.on('pointerover', () => restartButton.setFrame(1));

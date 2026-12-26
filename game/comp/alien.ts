@@ -38,10 +38,13 @@ export class Alien extends Phaser.Physics.Arcade.Sprite {
     }
 }
 
-export const aliens: Record<string, {
-    amount: number;
-    coordinates: Record<string, [number, number, number]>;
-}> = {
+export const aliens: Record<
+    string,
+    {
+        amount: number;
+        coordinates: Record<string, [number, number, number]>;
+    }
+> = {
     level1: {
         amount: 0,
         coordinates: {}

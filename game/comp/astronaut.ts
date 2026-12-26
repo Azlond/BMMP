@@ -3,12 +3,7 @@ import * as Phaser from 'phaser';
 export class Astronaut extends Phaser.Physics.Arcade.Sprite {
     collected: number;
 
-    constructor(
-        scene: Phaser.Scene,
-        x: number,
-        y: number,
-        activeAstronaut: string
-    ) {
+    constructor(scene: Phaser.Scene, x: number, y: number, activeAstronaut: string) {
         super(scene, x, y, activeAstronaut);
         scene.add.existing(this);
         scene.physics.add.existing(this);

@@ -20,7 +20,7 @@ const game = new Phaser.Game({
             debug: false
         }
     },
-    scene: [Loading, Intro, Menu, Play, GameOver, Bonus, Win],
+    scene: [Loading, Intro, Menu, Play, GameOver, Bonus, Win]
 });
 
 declare global {

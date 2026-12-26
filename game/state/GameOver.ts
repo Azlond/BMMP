@@ -16,7 +16,8 @@ export default class GameOver extends Phaser.Scene {
     create() {
         this.add.image(0, 0, 'gameOver').setOrigin(0, 0);
 
-        const restartButton = this.add.image(345.5, 500, 'restartButton', 0)
+        const restartButton = this.add
+            .image(345.5, 500, 'restartButton', 0)
             .setOrigin(0, 0)
             .setInteractive({ useHandCursor: true });
         restartButton.on('pointerover', () => restartButton.setFrame(1));

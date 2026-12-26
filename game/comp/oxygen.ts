@@ -10,10 +10,13 @@ export class Oxygen extends Phaser.Physics.Arcade.Sprite {
         (this.body as Phaser.Physics.Arcade.Body).allowGravity = false;
     }
 }
-export const oxygens: Record<string, {
-    amount: number;
-    coordinates: Record<string, [number, number]>;
-}> = {
+export const oxygens: Record<
+    string,
+    {
+        amount: number;
+        coordinates: Record<string, [number, number]>;
+    }
+> = {
     level1: {
         amount: 3,
         coordinates: {

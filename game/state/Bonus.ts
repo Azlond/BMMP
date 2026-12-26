@@ -45,7 +45,12 @@ export default class Bonus extends Phaser.Scene {
         this.map = this.make.tilemap({ key: 'bonusLevel' });
         const tileset = this.map.addTilesetImage('bonusLevel_tilemap', 'bonusLevel_tilemap')!;
         const finishTileset = this.map.addTilesetImage('bonusLevel_tilemap_finish', 'bonusLevel_tilemap_finish')!;
-        this.layer = this.map.createLayer('Kachelebene 1', [tileset, finishTileset], 0, 0) as Phaser.Tilemaps.TilemapLayer;
+        this.layer = this.map.createLayer(
+            'Kachelebene 1',
+            [tileset, finishTileset],
+            0,
+            0
+        ) as Phaser.Tilemaps.TilemapLayer;
         this.map.setCollisionBetween(1, 40, true, true, this.layer);
 
         this.cameras.main.setBounds(0, 0, this.map.widthInPixels, this.map.heightInPixels);
@@ -56,7 +61,7 @@ export default class Bonus extends Phaser.Scene {
          */
         this.physics.world.setBounds(0, 0, this.map.widthInPixels, this.map.heightInPixels, true, true, false, false);
 
-        this.rocket = this.physics.add.sprite((this.scale.width / 2) - (123 / 2), 9400, 'bonusRocket').setOrigin(0, 0);
+        this.rocket = this.physics.add.sprite(this.scale.width / 2 - 123 / 2, 9400, 'bonusRocket').setOrigin(0, 0);
         const rocketBody = this.rocket.body as Phaser.Physics.Arcade.Body;
         rocketBody.updateFromGameObject();
         rocketBody.allowGravity = false;
@@ -73,16 +78,22 @@ export default class Bonus extends Phaser.Scene {
         );
 
         this.add.image(9, 10, 'elementScore').setOrigin(0, 0).setScrollFactor(0);
-        this.scoreText = this.add.text(45, 10, String(this.score), {
-            fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff'
-        }).setScrollFactor(0);
+        this.scoreText = this.add
+            .text(45, 10, String(this.score), {
+                fontFamily: 'Raleway',
+                fontSize: '30px',
+                color: '#ffffff'
+            })
+            .setScrollFactor(0);
 
-        this.infoText = this.add.text(
-            this.scale.width / 3,
-            this.scale.height / 10,
-            'Travel back to Earth \nAvoid the meteoroids \nPress ENTER to start',
-            { fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff' }
-        ).setScrollFactor(0);
+        this.infoText = this.add
+            .text(
+                this.scale.width / 3,
+                this.scale.height / 10,
+                'Travel back to Earth \nAvoid the meteoroids \nPress ENTER to start',
+                { fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff' }
+            )
+            .setScrollFactor(0);
     }
 
     start() {

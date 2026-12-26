@@ -6,7 +6,7 @@ declare global {
         sound: {
             musicOn: boolean;
             soundOn: boolean;
-        }
+        };
     }
 
     interface Media {

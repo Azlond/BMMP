@@ -62,7 +62,8 @@ export default class Menu extends Phaser.Scene {
         });
 
         /* blinking cursor behind the player name, so it's obvious a name has to be entered */
-        this.nameCursor = this.add.rectangle(0, this.playerNameInputField.y + 5, 2, this.playerNameInputField.height - 8, 0xffffff)
+        this.nameCursor = this.add
+            .rectangle(0, this.playerNameInputField.y + 5, 2, this.playerNameInputField.height - 8, 0xffffff)
             .setOrigin(0, 0);
         this.nameCursorTimer = this.time.addEvent({
             delay: 530,
@@ -86,29 +87,36 @@ export default class Menu extends Phaser.Scene {
     }
 
     addPlayerButtons() {
-        const imageWidth  = 153;
+        const imageWidth = 153;
         const marginLeft = 93.5 + imageWidth / 2;
         const paddingBetween = 1;
-        this.playerButtons = Object.values(PlayerNames).map((name, index) => this.add.image(
-            marginLeft + index * imageWidth * paddingBetween,
-            309,
-            name,
-        ).setFrame(0)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => this.highlightButton(index)));
+        this.playerButtons = Object.values(PlayerNames).map((name, index) =>
+            this.add
+                .image(marginLeft + index * imageWidth * paddingBetween, 309, name)
+                .setFrame(0)
+                .setInteractive({ useHandCursor: true })
+                .on('pointerdown', () => this.highlightButton(index))
+        );
     }
 
     addMenuButtons() {
         this.menuButtons = [
-            { x: 414, y: 511, name: 'startButton',  cb: () => this.startIntro() },
-            { x: 701, y: 511, name: 'soundButton',  cb: () => this.soundOption() },
-            { x: 106,  y: 511, name: 'scoreButton',  cb: () => this.scoreOption() }
-        ].map(loc => this.add.image(loc.x, loc.y, loc.name)
-            .setFrame(0)
-            .setInteractive({ useHandCursor: true })
-            .on('pointerover', function(this: Phaser.GameObjects.Image) { this.setFrame(1)})
-            .on('pointerout', function(this: Phaser.GameObjects.Image) { this.setFrame(0) })
-            .on('pointerdown', loc.cb));
+            { x: 414, y: 511, name: 'startButton', cb: () => this.startIntro() },
+            { x: 701, y: 511, name: 'soundButton', cb: () => this.soundOption() },
+            { x: 106, y: 511, name: 'scoreButton', cb: () => this.scoreOption() }
+        ].map((loc) =>
+            this.add
+                .image(loc.x, loc.y, loc.name)
+                .setFrame(0)
+                .setInteractive({ useHandCursor: true })
+                .on('pointerover', function (this: Phaser.GameObjects.Image) {
+                    this.setFrame(1);
+                })
+                .on('pointerout', function (this: Phaser.GameObjects.Image) {
+                    this.setFrame(0);
+                })
+                .on('pointerdown', loc.cb)
+        );
     }
 
     changeMusic() {
@@ -143,13 +151,13 @@ export default class Menu extends Phaser.Scene {
         if (this.highScoreGroup) {
             this.highScoreGroup.destroy(true);
         }
-        this.playerButtons.forEach(b => b.setVisible(true));
-        this.menuButtons.forEach(b => b.setVisible(true));
+        this.playerButtons.forEach((b) => b.setVisible(true));
+        this.menuButtons.forEach((b) => b.setVisible(true));
     }
 
     createPopUp(spriteName: string): Phaser.GameObjects.Image {
-        this.playerButtons.forEach(b => b.setVisible(false));
-        this.menuButtons.forEach(b => b.setVisible(false));
+        this.playerButtons.forEach((b) => b.setVisible(false));
+        this.menuButtons.forEach((b) => b.setVisible(false));
         this.popupImage = this.add.image(400, 300, spriteName);
         return this.popupImage;
     }
@@ -211,14 +219,12 @@ export default class Menu extends Phaser.Scene {
 
     scoreOption() {
         this.createPopUp('scoreBackground');
-        this.closeButton = this.add.image(113, 502, 'closeButton')
-            .setFrame(0).setInteractive({ useHandCursor: true });
+        this.closeButton = this.add.image(113, 502, 'closeButton').setFrame(0).setInteractive({ useHandCursor: true });
         this.closeButton.on('pointerover', () => this.closeButton.setFrame(1));
         this.closeButton.on('pointerout', () => this.closeButton.setFrame(0));
         this.closeButton.on('pointerdown', () => this.closeWindow());
 
-        this.resetButton = this.add.image(692, 502, 'resetButton')
-            .setFrame(0).setInteractive({ useHandCursor: true });
+        this.resetButton = this.add.image(692, 502, 'resetButton').setFrame(0).setInteractive({ useHandCursor: true });
         this.resetButton.on('pointerover', () => this.resetButton.setFrame(1));
         this.resetButton.on('pointerout', () => this.resetButton.setFrame(0));
         this.resetButton.on('pointerdown', () => this.resetScore());
@@ -229,9 +235,21 @@ export default class Menu extends Phaser.Scene {
             this.highScoreGroup = this.add.group();
             let firstPlace = 125;
             for (let i = 0; i < highScoreList.length && i < 10; i++) {
-                const p = this.add.text(190, firstPlace, `${i + 1}. `, { fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff' });
-                const n = this.add.text(250, firstPlace, highScoreList[i][0], { fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff' });
-                const s = this.add.text(550, firstPlace, String(highScoreList[i][1]), { fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff' });
+                const p = this.add.text(190, firstPlace, `${i + 1}. `, {
+                    fontFamily: 'Raleway',
+                    fontSize: '30px',
+                    color: '#ffffff'
+                });
+                const n = this.add.text(250, firstPlace, highScoreList[i][0], {
+                    fontFamily: 'Raleway',
+                    fontSize: '30px',
+                    color: '#ffffff'
+                });
+                const s = this.add.text(550, firstPlace, String(highScoreList[i][1]), {
+                    fontFamily: 'Raleway',
+                    fontSize: '30px',
+                    color: '#ffffff'
+                });
                 this.highScoreGroup.add(p);
                 this.highScoreGroup.add(n);
                 this.highScoreGroup.add(s);
@@ -248,19 +266,22 @@ export default class Menu extends Phaser.Scene {
         this.createPopUp('soundBackground');
 
         const musicFrame = this.playerConfig.sound.musicOn ? 1 : 0;
-        this.musicControl = this.add.image(377, 225, 'controlSound')
-            .setFrame(musicFrame).setData('frame', musicFrame)
+        this.musicControl = this.add
+            .image(377, 225, 'controlSound')
+            .setFrame(musicFrame)
+            .setData('frame', musicFrame)
             .setInteractive({ useHandCursor: true });
         this.musicControl.on('pointerdown', () => this.changeMusic());
 
         const soundFrame = this.playerConfig.sound.soundOn ? 1 : 0;
-        this.soundControl = this.add.image(287, 310, 'controlSound')
-            .setFrame(soundFrame).setData('frame', soundFrame)
+        this.soundControl = this.add
+            .image(287, 310, 'controlSound')
+            .setFrame(soundFrame)
+            .setData('frame', soundFrame)
             .setInteractive({ useHandCursor: true });
         this.soundControl.on('pointerdown', () => this.changeSound());
 
-        this.closeButton = this.add.image(390, 500, 'closeButton')
-            .setFrame(0).setInteractive({ useHandCursor: true });
+        this.closeButton = this.add.image(390, 500, 'closeButton').setFrame(0).setInteractive({ useHandCursor: true });
         this.closeButton.on('pointerover', () => this.closeButton.setFrame(1));
         this.closeButton.on('pointerout', () => this.closeButton.setFrame(0));
         this.closeButton.on('pointerdown', () => this.closeWindow());
@@ -291,14 +312,14 @@ export default class Menu extends Phaser.Scene {
         const str = this.playerNameInputField.text;
         if (str.length > 0 && this.activeAstronaut !== undefined) {
             this.backgroundImage.destroy();
-            this.playerButtons.forEach(b => b.destroy());
-            this.menuButtons.forEach(b => b.destroy());
+            this.playerButtons.forEach((b) => b.destroy());
+            this.menuButtons.forEach((b) => b.destroy());
             this.playerNameInputField.destroy();
             this.nameCursorTimer.remove();
             this.nameCursor.destroy();
 
             this.introVideo = this.add.video(400, 309, 'intro');
-            this.introVideo.setScale(0.5, 0.5)
+            this.introVideo.setScale(0.5, 0.5);
             if (!this.playerConfig.sound.soundOn) {
                 this.introVideo.setMute(true);
             }

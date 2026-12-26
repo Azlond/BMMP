@@ -20,10 +20,13 @@ export default class Loading extends Phaser.Scene {
             buttonSound: this.sound.add('buttonSound')
         };
 
-        this.scene.start('intro', { playerConfig: {
-            name: '',
-            sound: { musicOn: true, soundOn: true }
-        }, media });
+        this.scene.start('intro', {
+            playerConfig: {
+                name: '',
+                sound: { musicOn: true, soundOn: true }
+            },
+            media
+        });
     }
 
     preload() {
@@ -47,21 +50,60 @@ export default class Loading extends Phaser.Scene {
         this.load.image('elementScore', './assets/elements/gesteinKlein.png');
 
         /* Buttons */
-        this.load.spritesheet('startButton', './assets/menu/startMenu/startButtonSprite.png', { frameWidth: 100, frameHeight: 35 });
-        this.load.spritesheet('soundButton', './assets/menu/startMenu/soundButtonSprite.png', { frameWidth: 43, frameHeight: 43 });
-        this.load.spritesheet('scoreButton', './assets/menu/startMenu/highscoreButtonSprite.png', { frameWidth: 43, frameHeight: 43 });
-        this.load.spritesheet('closeButton', './assets/menu/scoreMenu/backButtonSprite.png', { frameWidth: 58, frameHeight: 28 });
-        this.load.spritesheet('resetButton', './assets/menu/scoreMenu/resetButtonSprite.png', { frameWidth: 64, frameHeight: 28 });
-        this.load.spritesheet('controlSound', './assets/menu/soundMenu/soundControlSprite.png', { frameWidth: 82, frameHeight: 114 });
-        this.load.spritesheet('restartButton', './assets/menu/pauseMenu/restartButtonSprite.png', { frameWidth: 111, frameHeight: 29 });
-        this.load.spritesheet('continueButton', './assets/menu/pauseMenu/continueButtonSprite.png', { frameWidth: 105, frameHeight: 30 });
-        this.load.spritesheet('quitButton', './assets/menu/pauseMenu/quitButtonSprite.png', { frameWidth: 99, frameHeight: 26 });
+        this.load.spritesheet('startButton', './assets/menu/startMenu/startButtonSprite.png', {
+            frameWidth: 100,
+            frameHeight: 35
+        });
+        this.load.spritesheet('soundButton', './assets/menu/startMenu/soundButtonSprite.png', {
+            frameWidth: 43,
+            frameHeight: 43
+        });
+        this.load.spritesheet('scoreButton', './assets/menu/startMenu/highscoreButtonSprite.png', {
+            frameWidth: 43,
+            frameHeight: 43
+        });
+        this.load.spritesheet('closeButton', './assets/menu/scoreMenu/backButtonSprite.png', {
+            frameWidth: 58,
+            frameHeight: 28
+        });
+        this.load.spritesheet('resetButton', './assets/menu/scoreMenu/resetButtonSprite.png', {
+            frameWidth: 64,
+            frameHeight: 28
+        });
+        this.load.spritesheet('controlSound', './assets/menu/soundMenu/soundControlSprite.png', {
+            frameWidth: 82,
+            frameHeight: 114
+        });
+        this.load.spritesheet('restartButton', './assets/menu/pauseMenu/restartButtonSprite.png', {
+            frameWidth: 111,
+            frameHeight: 29
+        });
+        this.load.spritesheet('continueButton', './assets/menu/pauseMenu/continueButtonSprite.png', {
+            frameWidth: 105,
+            frameHeight: 30
+        });
+        this.load.spritesheet('quitButton', './assets/menu/pauseMenu/quitButtonSprite.png', {
+            frameWidth: 99,
+            frameHeight: 26
+        });
 
         /* Characters */
-        this.load.spritesheet(PlayerNames.JENNIFER, './assets/menu/startMenu/player1Sprite.png', { frameWidth: 153, frameHeight: 278 });
-        this.load.spritesheet(PlayerNames.PATRICK, './assets/menu/startMenu/player2Sprite.png', { frameWidth: 153, frameHeight: 278 });
-        this.load.spritesheet(PlayerNames.CARLA, './assets/menu/startMenu/player3Sprite.png', { frameWidth: 153, frameHeight: 278 });
-        this.load.spritesheet(PlayerNames.HECTOR, './assets/menu/startMenu/player4Sprite.png', { frameWidth: 153, frameHeight: 278 });
+        this.load.spritesheet(PlayerNames.JENNIFER, './assets/menu/startMenu/player1Sprite.png', {
+            frameWidth: 153,
+            frameHeight: 278
+        });
+        this.load.spritesheet(PlayerNames.PATRICK, './assets/menu/startMenu/player2Sprite.png', {
+            frameWidth: 153,
+            frameHeight: 278
+        });
+        this.load.spritesheet(PlayerNames.CARLA, './assets/menu/startMenu/player3Sprite.png', {
+            frameWidth: 153,
+            frameHeight: 278
+        });
+        this.load.spritesheet(PlayerNames.HECTOR, './assets/menu/startMenu/player4Sprite.png', {
+            frameWidth: 153,
+            frameHeight: 278
+        });
 
         /* Audio */
         this.load.audio('background_music', './assets/audio/background_music.ogg');
@@ -111,14 +153,32 @@ export default class Loading extends Phaser.Scene {
         this.load.image('bonusLevel_tilemap_finish', './assets/Tilemap/bonusLevel_tilemap_finish.png');
 
         /* Game sprites */
-        this.load.spritesheet('char0', './assets/astronauts/astronaut_jennifer.png', { frameWidth: 32, frameHeight: 64 });
-        this.load.spritesheet('rocket0', './assets/astronauts/rocket_spritesheet_jennifer.png', { frameWidth: 154, frameHeight: 412 });
-        this.load.spritesheet('char1', './assets/astronauts/astronaut_patrick.png', { frameWidth: 32, frameHeight: 64 });
-        this.load.spritesheet('rocket1', './assets/astronauts/rocket_spritesheet_patrick.png', { frameWidth: 154, frameHeight: 412 });
+        this.load.spritesheet('char0', './assets/astronauts/astronaut_jennifer.png', {
+            frameWidth: 32,
+            frameHeight: 64
+        });
+        this.load.spritesheet('rocket0', './assets/astronauts/rocket_spritesheet_jennifer.png', {
+            frameWidth: 154,
+            frameHeight: 412
+        });
+        this.load.spritesheet('char1', './assets/astronauts/astronaut_patrick.png', {
+            frameWidth: 32,
+            frameHeight: 64
+        });
+        this.load.spritesheet('rocket1', './assets/astronauts/rocket_spritesheet_patrick.png', {
+            frameWidth: 154,
+            frameHeight: 412
+        });
         this.load.spritesheet('char2', './assets/astronauts/astronaut_carla.png', { frameWidth: 32, frameHeight: 64 });
-        this.load.spritesheet('rocket2', './assets/astronauts/rocket_spritesheet_carla.png', { frameWidth: 154, frameHeight: 412 });
+        this.load.spritesheet('rocket2', './assets/astronauts/rocket_spritesheet_carla.png', {
+            frameWidth: 154,
+            frameHeight: 412
+        });
         this.load.spritesheet('char3', './assets/astronauts/astronaut_hector.png', { frameWidth: 32, frameHeight: 64 });
-        this.load.spritesheet('rocket3', './assets/astronauts/rocket_spritesheet_hector.png', { frameWidth: 154, frameHeight: 412 });
+        this.load.spritesheet('rocket3', './assets/astronauts/rocket_spritesheet_hector.png', {
+            frameWidth: 154,
+            frameHeight: 412
+        });
 
         this.load.image('bonusRocket', './assets/bonus_rocket.png');
         this.load.image('toolbar', './assets/toolbar.png');
