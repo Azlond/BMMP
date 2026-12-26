@@ -1,12 +1,12 @@
 import * as Phaser from 'phaser';
 import config from './gameConfig';
-import Loading from './state/Loading';
-import Intro from './state/Intro';
-import Play from './state/Play';
-import Menu from './state/Menu';
-import GameOver from './state/GameOver';
-import Bonus from './state/Bonus';
-import Win from './state/Win';
+import Loading from './scenes/Loading';
+import Intro from './scenes/Intro';
+import Play from './scenes/Play';
+import Menu from './scenes/Menu';
+import GameOver from './scenes/GameOver';
+import Bonus from './scenes/Bonus';
+import Win from './scenes/Win';
 
 const game = new Phaser.Game({
     width: config.width,
