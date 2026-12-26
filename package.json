@@ -11,6 +11,7 @@
         "type": "git",
         "url": "git+https://github.com/Azlond/BMMP.git"
     },
+    "type": "module",
     "main": "index.html",
     "scripts": {
         "dev": "vite",
