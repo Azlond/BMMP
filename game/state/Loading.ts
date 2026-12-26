@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { PlayerNames } from './constants';
+import { charNames } from '../comp/astronaut';
 
 export default class Loading extends Phaser.Scene {
     constructor() {
@@ -30,25 +31,12 @@ export default class Loading extends Phaser.Scene {
         this.load.video('intro', './assets/videos/mp4/Intro.mp4');
         this.load.video('mission', './assets/videos/mp4/Mission.mp4');
 
-        this.load.video('jenniferanimation1', './assets/videos/mp4/jennifer_animation1.mp4');
-        this.load.video('jenniferanimation2', './assets/videos/mp4/jennifer_animation2.mp4');
-        this.load.video('jenniferanimation3', './assets/videos/mp4/jennifer_animation3.mp4');
-        this.load.video('jenniferanimation4', './assets/videos/mp4/jennifer_animation4.mp4');
-
-        // this.load.video('hectoranimation1', './assets/videos/hector_animation1.mkv');
-        // this.load.video('hectoranimation2', './assets/videos/hector_animation2.mkv');
-        // this.load.video('hectoranimation3', './assets/videos/hector_animation3.mkv');
-        // this.load.video('hectoranimation4', './assets/videos/hector_animation4.mkv');
-
-        // this.load.video('carlaanimation1', './assets/videos/carla_animation1.mkv');
-        // this.load.video('carlaanimation2', './assets/videos/carla_animation2.mkv');
-        // this.load.video('carlaanimation3', './assets/videos/carla_animation3.mkv');
-        // this.load.video('carlaanimation4', './assets/videos/carla_animation4.mkv');
-
-        this.load.video('patrickanimation1', './assets/videos/mp4/patrick_animation1.mp4');
-        this.load.video('patrickanimation2', './assets/videos/mp4/patrick_animation2.mp4');
-        this.load.video('patrickanimation3', './assets/videos/mp4/patrick_animation3.mp4');
-        this.load.video('patrickanimation4', './assets/videos/mp4/patrick_animation4.mp4');
+        /* cutscenes after each level, one set per astronaut */
+        for (const name of Object.values(charNames)) {
+            for (let level = 1; level <= 4; level++) {
+                this.load.video(`${name}animation${level}`, `./assets/videos/mp4/${name}_animation${level}.mp4`);
+            }
+        }
 
         /* Menu images */
         this.load.image('startBackground', './assets/menu/startMenu/startBackground.png');
