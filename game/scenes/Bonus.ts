@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { getGameState } from '../core/gameState';
 
 /** Tile index of the finish line in the bonus tilemap */
 const FINISH_TILE = 41;
@@ -16,18 +17,12 @@ export default class Bonus extends Phaser.Scene {
     won: boolean;
     infoText: Phaser.GameObjects.Text;
     score: number;
-    playerConfig: PlayerConfig;
-    media: Media;
-    activeAstronaut: number;
 
     constructor() {
         super({ key: 'bonus' });
     }
 
-    init(data: { playerConfig: PlayerConfig; media: Media; activeAstronaut: number; score: number }) {
-        this.playerConfig = data.playerConfig;
-        this.media = data.media;
-        this.activeAstronaut = data.activeAstronaut;
+    init(data: { score: number }) {
         this.score = data.score;
     }
 
@@ -120,7 +115,7 @@ export default class Bonus extends Phaser.Scene {
     }
 
     parseJson(json: Array<[string, number]>) {
-        const pName = this.playerConfig.name;
+        const pName = getGameState(this).playerName;
         const existingIndex = json.findIndex(([name]) => name === pName);
         if (existingIndex !== -1) {
             if (json[existingIndex][1] < this.score) {
@@ -166,11 +161,7 @@ export default class Bonus extends Phaser.Scene {
 
         if (rocketBody.y <= -100 && !this.won) {
             this.won = true;
-            this.scene.start('win', {
-                playerConfig: this.playerConfig,
-                media: this.media,
-                activeAstronaut: this.activeAstronaut
-            });
+            this.scene.start('win');
         }
     }
 }

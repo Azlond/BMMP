@@ -1,16 +1,8 @@
 import * as Phaser from 'phaser';
 
 export default class GameOver extends Phaser.Scene {
-    playerConfig: PlayerConfig;
-    media: Media;
-
     constructor() {
         super({ key: 'gameOver' });
-    }
-
-    init(data: { playerConfig: PlayerConfig; media: Media }) {
-        this.playerConfig = data.playerConfig;
-        this.media = data.media;
     }
 
     create() {
@@ -22,10 +14,6 @@ export default class GameOver extends Phaser.Scene {
             .setInteractive({ useHandCursor: true });
         restartButton.on('pointerover', () => restartButton.setFrame(1));
         restartButton.on('pointerout', () => restartButton.setFrame(0));
-        restartButton.on('pointerdown', () => this.restartGame());
-    }
-
-    restartGame() {
-        this.scene.start('menu', { playerConfig: this.playerConfig, media: this.media });
+        restartButton.on('pointerdown', () => this.scene.start('menu'));
     }
 }

@@ -1,14 +1,14 @@
-import * as Phaser from 'phaser';
+import type * as Phaser from 'phaser';
 import config from '../gameConfig';
+import { getGameState } from './gameState';
 
 /**
- * Plays a full-screen, camera-fixed cutscene and calls `onComplete` when it ends.
+ * Plays a full-screen, camera-fixed cutscene and calls `onComplete` when it ends. Muted if sound is switched off.
  * If the video was not loaded (e.g. there is no mp4 for that astronaut yet), `onComplete` is called right away.
  */
 export function playCutscene(
     scene: Phaser.Scene,
     key: string,
-    muted: boolean,
     onComplete: () => void
 ): Phaser.GameObjects.Video | undefined {
     if (!scene.cache.video.exists(key)) {
@@ -29,7 +29,7 @@ export function playCutscene(
         video.setScale(config.width / element.videoWidth, config.height / element.videoHeight);
     });
     video.once('complete', onComplete);
-    video.setMute(muted);
+    video.setMute(!getGameState(scene).soundOn);
     video.play(false);
 
     return video;

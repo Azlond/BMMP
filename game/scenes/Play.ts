@@ -4,7 +4,9 @@ import { toolLocations, Tools } from '../comp/tools';
 import { amountElements, charNames, Astronaut } from '../comp/astronaut';
 import { aliens, Alien, ALIEN_SPEED } from '../comp/alien';
 import { oxygens, Oxygen } from '../comp/oxygen';
-import { playCutscene } from '../comp/cutscene';
+import { playButtonSound, playSfx, SFX, startMusic, stopMusic, toggleMusic, toggleSound } from '../core/audio';
+import { playCutscene } from '../core/cutscene';
+import { getGameState } from '../core/gameState';
 
 /** Tile index of the collectible elements in the level tilemaps */
 const ELEMENT_TILE = 40;
@@ -21,11 +23,8 @@ type ArcadeObject =
     | Phaser.Physics.Arcade.StaticBody
     | Phaser.Tilemaps.Tile;
 
+/** only set when the scene restarts itself for a new level or a retry */
 interface PlayData {
-    playerConfig: PlayerConfig;
-    media: Media;
-    activeAstronaut: number;
-    /** The following are only set when the scene restarts itself for a new level or a retry */
     levelNumber?: number;
     lifeCounter?: number;
     score?: number;
@@ -37,8 +36,6 @@ interface PlayData {
  * Every level (and every retry of a level) is a fresh restart of this scene.
  */
 export default class Play extends Phaser.Scene {
-    playerConfig: PlayerConfig;
-    media: Media;
     activeAstronaut: number;
 
     levelNumber: number;
@@ -94,9 +91,11 @@ export default class Play extends Phaser.Scene {
     }
 
     init(data: PlayData) {
-        this.playerConfig = data.playerConfig;
-        this.media = data.media;
-        this.activeAstronaut = data.activeAstronaut;
+        const { astronaut } = getGameState(this);
+        if (astronaut === undefined) {
+            throw new Error('No astronaut selected');
+        }
+        this.activeAstronaut = astronaut;
         this.levelNumber = data.levelNumber ?? 1;
         this.lifeCounter = data.lifeCounter ?? 3;
         this.oldScore = data.score ?? 0;
@@ -131,9 +130,7 @@ export default class Play extends Phaser.Scene {
             this.pauseMenuActive = true;
         });
 
-        if (this.playerConfig.sound.musicOn && !this.media.backgroundMusic.isPlaying) {
-            this.media.backgroundMusic.play({ loop: true });
-        }
+        startMusic(this);
 
         this.createLevel();
         this.createColliders();
@@ -331,19 +328,10 @@ export default class Play extends Phaser.Scene {
     /* reload the scene, either with the next level or to retry the current one */
     loadLevel(mode: 'next' | 'restart') {
         this.scene.restart({
-            playerConfig: this.playerConfig,
-            media: this.media,
-            activeAstronaut: this.activeAstronaut,
             levelNumber: this.levelNumber,
             lifeCounter: this.lifeCounter,
             score: mode === 'restart' ? this.oldScore : this.score
         } satisfies PlayData);
-    }
-
-    playSound(sound: Phaser.Sound.BaseSound, config?: Phaser.Types.Sound.SoundConfig) {
-        if (this.playerConfig.sound.soundOn) {
-            sound.play(config);
-        }
     }
 
     /* full tank, counting down again */
@@ -375,7 +363,7 @@ export default class Play extends Phaser.Scene {
             this.oxygenTank.anims.stop();
             this.oxygenTank.setFrame(0);
             this.lifeCounter -= 1;
-            this.playSound(this.media.loseLifeSound);
+            playSfx(this, SFX.loseLife);
             if (!this.checkLifeCounter()) {
                 this.loadLevel('restart');
             }
@@ -387,14 +375,14 @@ export default class Play extends Phaser.Scene {
         if (this.lifeCounter > 0) {
             return false;
         }
-        this.playSound(this.media.gameOverSound);
-        this.scene.start('gameOver', { playerConfig: this.playerConfig, media: this.media });
+        playSfx(this, SFX.gameOver);
+        this.scene.start('gameOver');
         return true;
     }
 
     collectElement(tile: Phaser.Tilemaps.Tile) {
         this.layer.removeTileAt(tile.x, tile.y);
-        this.playSound(this.media.collectElementSound);
+        playSfx(this, SFX.collectElement);
         this.score += 5;
         this.scoreText.setText(String(this.score));
         /* if all elements of a level are collected, the astronaut may get a bonus life */
@@ -403,7 +391,7 @@ export default class Play extends Phaser.Scene {
 
     collectOxygen(oxygenBottle: Oxygen) {
         oxygenBottle.disableBody(true, true);
-        this.playSound(this.media.collectOxygenSound);
+        playSfx(this, SFX.collectOxygen);
         this.refillOxygen();
     }
 
@@ -411,7 +399,7 @@ export default class Play extends Phaser.Scene {
         const slot = this.toolSlots.get(tool);
         if (!slot) return;
         tool.disableBody(true, true);
-        this.playSound(this.media.collectToolSound);
+        playSfx(this, SFX.collectTool);
         slot.icon.destroy();
         this.addHudImage(slot.x, 10, 'tools', Number(tool.frame.name));
         this.toolsCollected += 1;
@@ -420,7 +408,7 @@ export default class Play extends Phaser.Scene {
     collideWithAlien() {
         if (this.time.now > this.lifeTimer) {
             this.lifeCounter -= 1;
-            this.playSound(this.media.collideWithAlienSound);
+            playSfx(this, SFX.collideWithAlien);
             this.showLife(this.lifeCounter);
             this.lifeTimer = this.time.now + 1000;
             this.checkLifeCounter();
@@ -435,7 +423,7 @@ export default class Play extends Phaser.Scene {
         this.rocketLaunched = true;
         this.astronaut.disableBody(true, true);
         this.timer?.remove(false);
-        this.playSound(this.media.completeLevelSound);
+        playSfx(this, SFX.completeLevel);
 
         const rocketBody = this.rocket.body as Phaser.Physics.Arcade.Body;
         rocketBody.immovable = false;
@@ -455,23 +443,18 @@ export default class Play extends Phaser.Scene {
 
     /* play the cutscene between levels, or go to the bonus level after the last one */
     playVideo() {
-        this.media.backgroundMusic.stop();
+        stopMusic(this);
         this.closePauseMenu();
         this.pauseMenuActive = false;
 
         if (this.levelNumber < this.finalLevel) {
             this.videoOn = true;
             const key = `${charNames[this.activeAstronaut]}animation${this.levelNumber}`;
-            this.cutScene = playCutscene(this, key, !this.playerConfig.sound.soundOn, () => this.endLevel());
+            this.cutScene = playCutscene(this, key, () => this.endLevel());
         } else {
             /* award points for remaining lives */
             this.score += 50 * this.lifeCounter;
-            this.scene.start('bonus', {
-                playerConfig: this.playerConfig,
-                media: this.media,
-                activeAstronaut: this.activeAstronaut,
-                score: this.score
-            });
+            this.scene.start('bonus', { score: this.score });
         }
     }
 
@@ -516,7 +499,7 @@ export default class Play extends Phaser.Scene {
             this,
             75,
             -165,
-            this.playerConfig.sound.musicOn ? 1 : 0,
+            getGameState(this).musicOn ? 1 : 0,
             () => this.changeMusicOnPauseMenu(),
             'controlSound'
         );
@@ -524,7 +507,7 @@ export default class Play extends Phaser.Scene {
             this,
             -20,
             -70,
-            this.playerConfig.sound.soundOn ? 1 : 0,
+            getGameState(this).soundOn ? 1 : 0,
             () => this.changeSoundOnPauseMenu(),
             'controlSound'
         );
@@ -575,27 +558,17 @@ export default class Play extends Phaser.Scene {
     }
 
     quitGame() {
-        this.scene.start('intro', { playerConfig: this.playerConfig, media: this.media });
+        this.scene.start('intro');
     }
 
     changeMusicOnPauseMenu() {
-        this.playSound(this.media.buttonSound, { volume: 0.2 });
-        const music = this.media.backgroundMusic;
-        this.playerConfig.sound.musicOn = !this.playerConfig.sound.musicOn;
-        if (!this.playerConfig.sound.musicOn) {
-            music.pause();
-        } else if (music.isPaused) {
-            music.resume();
-        } else {
-            music.play({ loop: true });
-        }
-        this.musicControl.setCurrentFrame(this.playerConfig.sound.musicOn ? 1 : 0);
+        playButtonSound(this);
+        this.musicControl.setCurrentFrame(toggleMusic(this) ? 1 : 0);
     }
 
     changeSoundOnPauseMenu() {
-        this.playerConfig.sound.soundOn = !this.playerConfig.sound.soundOn;
-        this.playSound(this.media.buttonSound, { volume: 0.2 });
-        this.soundControl.setCurrentFrame(this.playerConfig.sound.soundOn ? 1 : 0);
+        this.soundControl.setCurrentFrame(toggleSound(this) ? 1 : 0);
+        playButtonSound(this);
     }
 
     /* ---------- game loop ---------- */
@@ -626,7 +599,7 @@ export default class Play extends Phaser.Scene {
         if (astronautBody.y > 600 && !this.fallen) {
             this.fallen = true;
             this.lifeCounter -= 1;
-            this.playSound(this.media.loseLifeSound);
+            playSfx(this, SFX.loseLife);
             this.showLife(this.lifeCounter);
             if (!this.checkLifeCounter()) {
                 this.loadLevel('restart');

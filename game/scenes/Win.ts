@@ -1,22 +1,14 @@
 import * as Phaser from 'phaser';
 import { charNames } from '../comp/astronaut';
-import { playCutscene } from '../comp/cutscene';
+import { playCutscene } from '../core/cutscene';
+import { getGameState } from '../core/gameState';
 
 export default class Win extends Phaser.Scene {
     cutScene?: Phaser.GameObjects.Video;
     videoOn: boolean;
-    activeAstronaut: number;
-    playerConfig: PlayerConfig;
-    media: Media;
 
     constructor() {
         super({ key: 'win' });
-    }
-
-    init(data: { playerConfig: PlayerConfig; media: Media; activeAstronaut: number }) {
-        this.playerConfig = data.playerConfig;
-        this.media = data.media;
-        this.activeAstronaut = data.activeAstronaut;
     }
 
     create() {
@@ -24,8 +16,8 @@ export default class Win extends Phaser.Scene {
         this.input.keyboard!.addCapture('SPACE');
         this.input.keyboard!.once('keydown-SPACE', () => this.endIntro());
 
-        const key = `${charNames[this.activeAstronaut]}animation4`;
-        this.cutScene = playCutscene(this, key, !this.playerConfig.sound.soundOn, () => this.endIntro());
+        const key = `${charNames[getGameState(this).astronaut ?? 0]}animation4`;
+        this.cutScene = playCutscene(this, key, () => this.endIntro());
     }
 
     endIntro() {
@@ -42,8 +34,6 @@ export default class Win extends Phaser.Scene {
             .setInteractive({ useHandCursor: true });
         restartButton.on('pointerover', () => restartButton.setFrame(1));
         restartButton.on('pointerout', () => restartButton.setFrame(0));
-        restartButton.on('pointerdown', () =>
-            this.scene.start('intro', { playerConfig: this.playerConfig, media: this.media })
-        );
+        restartButton.on('pointerdown', () => this.scene.start('intro'));
     }
 }

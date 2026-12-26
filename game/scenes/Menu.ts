@@ -1,10 +1,11 @@
 import * as Phaser from 'phaser';
 import { PlayerNames } from './constants';
-import { playCutscene } from '../comp/cutscene';
+import { playButtonSound, startMusic, stopMusic, toggleMusic, toggleSound } from '../core/audio';
+import { playCutscene } from '../core/cutscene';
+import { type GameState, getGameState } from '../core/gameState';
 
 export default class Menu extends Phaser.Scene {
-    playerConfig: PlayerConfig;
-    media: Media;
+    state: GameState;
 
     backgroundImage: Phaser.GameObjects.Image;
     playerButtons: Phaser.GameObjects.Image[];
@@ -21,7 +22,6 @@ export default class Menu extends Phaser.Scene {
     resetButton: Phaser.GameObjects.Image;
     highScoreGroup: Phaser.GameObjects.Group;
 
-    activeAstronaut: number;
     introFinished: boolean;
 
     missionVideo?: Phaser.GameObjects.Video;
@@ -34,16 +34,9 @@ export default class Menu extends Phaser.Scene {
         super({ key: 'menu' });
     }
 
-    init(data: { playerConfig: PlayerConfig; media: Media }) {
-        this.playerConfig = data.playerConfig;
-        this.media = data.media;
-    }
-
     create() {
-        /* keep the music running when coming back to the menu */
-        if (this.playerConfig.sound.musicOn && !this.media.backgroundMusic.isPlaying) {
-            this.media.backgroundMusic.play({ loop: true });
-        }
+        this.state = getGameState(this);
+        startMusic(this);
 
         this.backgroundImage = this.add.image(400, 300, 'optionBackground');
 
@@ -53,11 +46,11 @@ export default class Menu extends Phaser.Scene {
         this.addPlayerButtons();
         this.addMenuButtons();
         /* keep the astronaut selected when coming back from a previous game */
-        if (this.activeAstronaut !== undefined) {
-            this.playerButtons[this.activeAstronaut].setFrame(1);
+        if (this.state.astronaut !== undefined) {
+            this.playerButtons[this.state.astronaut].setFrame(1);
         }
 
-        this.playerNameInputField = this.add.text(375, 137, this.playerConfig.name, {
+        this.playerNameInputField = this.add.text(375, 137, this.state.playerName, {
             fontFamily: 'Raleway',
             fontSize: '27px',
             color: '#ffffff'
@@ -122,30 +115,13 @@ export default class Menu extends Phaser.Scene {
     }
 
     changeMusic() {
-        if (this.playerConfig.sound.soundOn) {
-            this.media.buttonSound.play({ volume: 0.2 });
-        }
-        const next = this.musicControl.getData('frame') === 0 ? 1 : 0;
-        this.musicControl.setFrame(next).setData('frame', next);
-        this.playerConfig.sound.musicOn = !this.playerConfig.sound.musicOn;
-        /* the music may be paused (switched off before) or stopped (by a cutscene) - resume() only handles the first */
-        const music = this.media.backgroundMusic;
-        if (!this.playerConfig.sound.musicOn) {
-            music.pause();
-        } else if (music.isPaused) {
-            music.resume();
-        } else {
-            music.play({ loop: true });
-        }
+        playButtonSound(this);
+        this.musicControl.setFrame(toggleMusic(this) ? 1 : 0);
     }
 
     changeSound() {
-        const next = this.soundControl.getData('frame') === 0 ? 1 : 0;
-        this.soundControl.setFrame(next).setData('frame', next);
-        this.playerConfig.sound.soundOn = !this.playerConfig.sound.soundOn;
-        if (this.playerConfig.sound.soundOn) {
-            this.media.buttonSound.play({ volume: 0.2 });
-        }
+        this.soundControl.setFrame(toggleSound(this) ? 1 : 0);
+        playButtonSound(this);
     }
 
     closeWindow() {
@@ -175,14 +151,10 @@ export default class Menu extends Phaser.Scene {
                 this.keydownHandler = null;
             }
             this.removeKeyupHandler();
-            this.playerConfig.name = this.playerNameInputField.text;
+            this.state.playerName = this.playerNameInputField.text;
             this.introFinished = true;
             this.missionVideo?.stop();
-            this.scene.start('play', {
-                playerConfig: this.playerConfig,
-                media: this.media,
-                activeAstronaut: this.activeAstronaut
-            });
+            this.scene.start('play');
         }
     }
 
@@ -205,11 +177,11 @@ export default class Menu extends Phaser.Scene {
     }
 
     highlightButton(player: number) {
-        if (this.activeAstronaut !== undefined) {
-            this.playerButtons[this.activeAstronaut].setFrame(0);
+        if (this.state.astronaut !== undefined) {
+            this.playerButtons[this.state.astronaut].setFrame(0);
         }
         this.playerButtons[player].setFrame(1);
-        this.activeAstronaut = player;
+        this.state.astronaut = player;
     }
 
     readLocal(): Array<[string, number]> | null {
@@ -272,19 +244,15 @@ export default class Menu extends Phaser.Scene {
     soundOption() {
         this.createPopUp('soundBackground');
 
-        const musicFrame = this.playerConfig.sound.musicOn ? 1 : 0;
         this.musicControl = this.add
             .image(377, 225, 'controlSound')
-            .setFrame(musicFrame)
-            .setData('frame', musicFrame)
+            .setFrame(this.state.musicOn ? 1 : 0)
             .setInteractive({ useHandCursor: true });
         this.musicControl.on('pointerdown', () => this.changeMusic());
 
-        const soundFrame = this.playerConfig.sound.soundOn ? 1 : 0;
         this.soundControl = this.add
             .image(287, 310, 'controlSound')
-            .setFrame(soundFrame)
-            .setData('frame', soundFrame)
+            .setFrame(this.state.soundOn ? 1 : 0)
             .setInteractive({ useHandCursor: true });
         this.soundControl.on('pointerdown', () => this.changeSound());
 
@@ -307,14 +275,12 @@ export default class Menu extends Phaser.Scene {
         this.keyupHandler = () => this.handleComplete();
         this.input.keyboard!.on('keyup', this.keyupHandler);
 
-        this.missionVideo = playCutscene(this, 'mission', !this.playerConfig.sound.soundOn, () =>
-            this.handleComplete()
-        );
+        this.missionVideo = playCutscene(this, 'mission', () => this.handleComplete());
     }
 
     startIntro() {
         const str = this.playerNameInputField.text;
-        if (str.length > 0 && this.activeAstronaut !== undefined) {
+        if (str.length > 0 && this.state.astronaut !== undefined) {
             this.backgroundImage.destroy();
             this.playerButtons.forEach((b) => b.destroy());
             this.menuButtons.forEach((b) => b.destroy());
@@ -322,15 +288,13 @@ export default class Menu extends Phaser.Scene {
             this.nameCursorTimer.remove();
             this.nameCursor.destroy();
 
-            if (this.playerConfig.sound.musicOn) {
-                this.media.backgroundMusic.stop();
-            }
+            stopMusic(this);
 
             /* registered before the video starts - playCutscene completes right away if the video is missing */
             this.keyupHandler = () => this.startGame();
             this.input.keyboard!.on('keyup', this.keyupHandler);
 
-            this.introVideo = playCutscene(this, 'intro', !this.playerConfig.sound.soundOn, () => this.startGame());
+            this.introVideo = playCutscene(this, 'intro', () => this.startGame());
         }
     }
 }

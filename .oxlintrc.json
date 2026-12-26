@@ -10,5 +10,5 @@
         "no-unused-vars": "warn",
         "typescript/no-unused-vars": "warn"
     },
-    "ignorePatterns": ["dist/**", "node_modules/**", "typings.d.ts"]
+    "ignorePatterns": ["dist/**", "node_modules/**"]
 }

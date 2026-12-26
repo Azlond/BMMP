@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
 import { PlayerNames } from './constants';
 import { charNames } from '../comp/astronaut';
+import { MUSIC } from '../core/audio';
+import { initGameState } from '../core/gameState';
 
 export default class Loading extends Phaser.Scene {
     constructor() {
@@ -8,25 +10,9 @@ export default class Loading extends Phaser.Scene {
     }
 
     create() {
-        const media: Media = {
-            loseLifeSound: this.sound.add('loseLife'),
-            collectElementSound: this.sound.add('collectElement'),
-            gameOverSound: this.sound.add('gameOver'),
-            collectToolSound: this.sound.add('collectTool'),
-            collectOxygenSound: this.sound.add('collectOxygen'),
-            completeLevelSound: this.sound.add('completeLevel'),
-            collideWithAlienSound: this.sound.add('collideWithAlien'),
-            backgroundMusic: this.sound.add('background_music'),
-            buttonSound: this.sound.add('buttonSound')
-        };
-
-        this.scene.start('intro', {
-            playerConfig: {
-                name: '',
-                sound: { musicOn: true, soundOn: true }
-            },
-            media
-        });
+        initGameState(this);
+        this.sound.add(MUSIC, { loop: true });
+        this.scene.start('intro');
     }
 
     preload() {
