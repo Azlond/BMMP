@@ -40,7 +40,8 @@ export default class Menu extends Phaser.Scene {
     }
 
     create() {
-        if (this.playerConfig.sound.musicOn) {
+        /* keep the music running when coming back to the menu */
+        if (this.playerConfig.sound.musicOn && !this.media.backgroundMusic.isPlaying) {
             this.media.backgroundMusic.play({ loop: true });
         }
 
@@ -126,12 +127,16 @@ export default class Menu extends Phaser.Scene {
         }
         const next = this.musicControl.getData('frame') === 0 ? 1 : 0;
         this.musicControl.setFrame(next).setData('frame', next);
-        if (this.playerConfig.sound.musicOn) {
-            this.media.backgroundMusic.pause();
-        } else {
-            this.media.backgroundMusic.resume();
-        }
         this.playerConfig.sound.musicOn = !this.playerConfig.sound.musicOn;
+        /* the music may be paused (switched off before) or stopped (by a cutscene) - resume() only handles the first */
+        const music = this.media.backgroundMusic;
+        if (!this.playerConfig.sound.musicOn) {
+            music.pause();
+        } else if (music.isPaused) {
+            music.resume();
+        } else {
+            music.play({ loop: true });
+        }
     }
 
     changeSound() {
@@ -213,7 +218,8 @@ export default class Menu extends Phaser.Scene {
     }
 
     resetScore() {
-        localStorage.clear();
+        /* not clear() - that would wipe everything else stored for this origin */
+        localStorage.removeItem('highScore');
         this.closeWindow();
         this.scoreOption();
     }

@@ -26,9 +26,6 @@ export default class GameOver extends Phaser.Scene {
     }
 
     restartGame() {
-        if (this.playerConfig.sound.musicOn) {
-            this.media.backgroundMusic.play({ loop: true });
-        }
         this.scene.start('menu', { playerConfig: this.playerConfig, media: this.media });
     }
 }

@@ -61,7 +61,8 @@ export default class Bonus extends Phaser.Scene {
          */
         this.physics.world.setBounds(0, 0, this.map.widthInPixels, this.map.heightInPixels, true, true, false, false);
 
-        this.rocket = this.physics.add.sprite(this.scale.width / 2 - 123 / 2, 9400, 'bonusRocket').setOrigin(0, 0);
+        this.rocket = this.physics.add.sprite(0, 9400, 'bonusRocket').setOrigin(0, 0);
+        this.rocket.x = (this.scale.width - this.rocket.width) / 2;
         const rocketBody = this.rocket.body as Phaser.Physics.Arcade.Body;
         rocketBody.updateFromGameObject();
         rocketBody.allowGravity = false;
