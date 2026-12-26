@@ -7,8 +7,8 @@ import { addButton } from '../core/ui';
 import { SCENES } from './keys';
 
 export default class Win extends Phaser.Scene {
-    cutScene?: Phaser.GameObjects.Video;
-    videoOn: boolean;
+    cutScene: Phaser.GameObjects.Video | undefined;
+    videoOn!: boolean;
 
     constructor() {
         super({ key: SCENES.win });

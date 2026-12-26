@@ -3,32 +3,28 @@ import { startMusic, stopMusic } from '../core/audio';
 import { playCutscene } from '../core/cutscene';
 import { type TextureKey, VIDEOS } from '../core/assets';
 import { type GameState, getGameState } from '../core/gameState';
+import { readHighScores, resetHighScores } from '../core/highScores';
 import { ASTRONAUTS } from '../data/astronauts';
 import { addButton, addMusicLever, addSoundLever, TEXT_STYLE } from '../core/ui';
 import { SCENES } from './keys';
 
 export default class Menu extends Phaser.Scene {
-    state: GameState;
+    state!: GameState;
 
-    backgroundImage: Phaser.GameObjects.Image;
-    playerButtons: Phaser.GameObjects.Image[];
-    menuButtons: Phaser.GameObjects.Image[];
-    playerNameInputField: Phaser.GameObjects.Text;
-    nameCursor: Phaser.GameObjects.Rectangle;
-    nameCursorTimer: Phaser.Time.TimerEvent;
+    backgroundImage!: Phaser.GameObjects.Image;
+    playerButtons!: Phaser.GameObjects.Image[];
+    menuButtons!: Phaser.GameObjects.Image[];
+    playerNameInputField!: Phaser.GameObjects.Text;
+    nameCursor!: Phaser.GameObjects.Rectangle;
+    nameCursorTimer!: Phaser.Time.TimerEvent;
 
-    musicControl: Phaser.GameObjects.Image;
-    soundControl: Phaser.GameObjects.Image;
+    /** everything shown in the open high score or sound popup */
+    popup: Phaser.GameObjects.GameObject[] = [];
 
-    popupImage: Phaser.GameObjects.Image;
-    closeButton: Phaser.GameObjects.Image;
-    resetButton: Phaser.GameObjects.Image;
-    highScoreGroup: Phaser.GameObjects.Group;
+    introFinished!: boolean;
 
-    introFinished: boolean;
-
-    missionVideo?: Phaser.GameObjects.Video;
-    introVideo?: Phaser.GameObjects.Video;
+    missionVideo: Phaser.GameObjects.Video | undefined;
+    introVideo: Phaser.GameObjects.Video | undefined;
 
     private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
     private keyupHandler: (() => void) | null = null;
@@ -45,12 +41,13 @@ export default class Menu extends Phaser.Scene {
 
         this.introFinished = false;
         this.keyupHandler = null;
+        this.popup = [];
 
         this.addPlayerButtons();
         this.addMenuButtons();
         /* keep the astronaut selected when coming back from a previous game */
         if (this.state.astronaut !== undefined) {
-            this.playerButtons[this.state.astronaut].setFrame(1);
+            this.playerButtons[this.state.astronaut]?.setFrame(1);
         }
 
         this.playerNameInputField = this.add.text(375, 137, this.state.playerName, { ...TEXT_STYLE, fontSize: '27px' });
@@ -102,23 +99,20 @@ export default class Menu extends Phaser.Scene {
     }
 
     closeWindow() {
-        this.popupImage?.destroy();
-        this.musicControl?.destroy();
-        this.soundControl?.destroy();
-        this.closeButton?.destroy();
-        this.resetButton?.destroy();
-        if (this.highScoreGroup) {
-            this.highScoreGroup.destroy(true);
+        for (const object of this.popup) {
+            object.destroy();
         }
+        this.popup = [];
         this.playerButtons.forEach((b) => b.setVisible(true));
         this.menuButtons.forEach((b) => b.setVisible(true));
     }
 
-    createPopUp(spriteName: TextureKey): Phaser.GameObjects.Image {
+    /** `createContent` runs after the background is added, so the content is drawn on top of it */
+    openPopup(background: TextureKey, createContent: () => Phaser.GameObjects.GameObject[]) {
         this.playerButtons.forEach((b) => b.setVisible(false));
         this.menuButtons.forEach((b) => b.setVisible(false));
-        this.popupImage = this.add.image(400, 300, spriteName);
-        return this.popupImage;
+        const image = this.add.image(400, 300, background);
+        this.popup = [image, ...createContent()];
     }
 
     handleComplete() {
@@ -155,54 +149,41 @@ export default class Menu extends Phaser.Scene {
 
     highlightButton(player: number) {
         if (this.state.astronaut !== undefined) {
-            this.playerButtons[this.state.astronaut].setFrame(0);
+            this.playerButtons[this.state.astronaut]?.setFrame(0);
         }
-        this.playerButtons[player].setFrame(1);
+        this.playerButtons[player]?.setFrame(1);
         this.state.astronaut = player;
     }
 
-    readLocal(): Array<[string, number]> | null {
-        const scores = localStorage.getItem('highScore');
-        return scores ? JSON.parse(scores) : null;
-    }
-
     resetScore() {
-        /* not clear() - that would wipe everything else stored for this origin */
-        localStorage.removeItem('highScore');
+        resetHighScores();
         this.closeWindow();
         this.scoreOption();
     }
 
     scoreOption() {
-        this.createPopUp('scoreBackground');
-        this.closeButton = addButton(this, 113, 502, 'closeButton', () => this.closeWindow(), { hover: true });
-        this.resetButton = addButton(this, 692, 502, 'resetButton', () => this.resetScore(), { hover: true });
-
-        const rawList = this.readLocal();
-        if (rawList !== null) {
-            const highScoreList = this.sortHighScore(rawList);
-            this.highScoreGroup = this.add.group();
-            let firstPlace = 125;
-            for (const [i, [name, score]] of highScoreList.slice(0, 10).entries()) {
-                this.highScoreGroup.addMultiple([
-                    this.add.text(190, firstPlace, `${i + 1}. `, TEXT_STYLE),
-                    this.add.text(250, firstPlace, name, TEXT_STYLE),
-                    this.add.text(550, firstPlace, String(score), TEXT_STYLE)
-                ]);
-                firstPlace += 35;
-            }
-        }
-    }
-
-    sortHighScore(list: Array<[string, number]>): Array<[string, number]> {
-        return list.sort(([, a], [, b]) => b - a);
+        this.openPopup('scoreBackground', () => [
+            addButton(this, 113, 502, 'closeButton', () => this.closeWindow(), { hover: true }),
+            addButton(this, 692, 502, 'resetButton', () => this.resetScore(), { hover: true }),
+            ...readHighScores()
+                .slice(0, 10)
+                .flatMap(([name, score], i) => {
+                    const y = 125 + i * 35;
+                    return [
+                        this.add.text(190, y, `${i + 1}. `, TEXT_STYLE),
+                        this.add.text(250, y, name, TEXT_STYLE),
+                        this.add.text(550, y, String(score), TEXT_STYLE)
+                    ];
+                })
+        ]);
     }
 
     soundOption() {
-        this.createPopUp('soundBackground');
-        this.musicControl = addMusicLever(this, 377, 225);
-        this.soundControl = addSoundLever(this, 287, 310);
-        this.closeButton = addButton(this, 390, 500, 'closeButton', () => this.closeWindow(), { hover: true });
+        this.openPopup('soundBackground', () => [
+            addMusicLever(this, 377, 225),
+            addSoundLever(this, 287, 310),
+            addButton(this, 390, 500, 'closeButton', () => this.closeWindow(), { hover: true })
+        ]);
     }
 
     startGame() {

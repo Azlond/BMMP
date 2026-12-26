@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { BONUS_LEVEL } from '../core/assets';
 import { getGameState } from '../core/gameState';
+import { saveHighScore } from '../core/highScores';
 import { TEXT_STYLE } from '../core/ui';
 import { SCENES } from './keys';
 
@@ -9,17 +10,17 @@ const FINISH_TILE = 41;
 const ROCKET_SPEED = 300;
 
 export default class Bonus extends Phaser.Scene {
-    rocket: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
-    map: Phaser.Tilemaps.Tilemap;
-    cursors: Phaser.Types.Input.Keyboard.CursorKeys;
-    layer: Phaser.Tilemaps.TilemapLayer;
-    scoreText: Phaser.GameObjects.Text;
-    collisionTimer: number;
-    started: boolean;
-    finished: boolean;
-    won: boolean;
-    infoText: Phaser.GameObjects.Text;
-    score: number;
+    rocket!: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
+    map!: Phaser.Tilemaps.Tilemap;
+    cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+    layer!: Phaser.Tilemaps.TilemapLayer;
+    scoreText!: Phaser.GameObjects.Text;
+    collisionTimer!: number;
+    started!: boolean;
+    finished!: boolean;
+    won!: boolean;
+    infoText!: Phaser.GameObjects.Text;
+    score!: number;
 
     constructor() {
         super({ key: SCENES.bonus });
@@ -104,31 +105,10 @@ export default class Bonus extends Phaser.Scene {
     finish() {
         if (this.finished) return;
         this.finished = true;
-        this.saveLocal();
+        saveHighScore(getGameState(this).playerName, this.score);
     }
 
-    parseJson(json: Array<[string, number]>) {
-        const pName = getGameState(this).playerName;
-        const existingIndex = json.findIndex(([name]) => name === pName);
-        if (existingIndex !== -1) {
-            if (json[existingIndex][1] < this.score) {
-                json.splice(existingIndex, 1);
-                json.push([pName, this.score]);
-                localStorage.setItem('highScore', JSON.stringify(json));
-            }
-        } else {
-            json.push([pName, this.score]);
-            localStorage.setItem('highScore', JSON.stringify(json));
-        }
-    }
-
-    saveLocal() {
-        const raw = localStorage.getItem('highScore');
-        const scoreArray: Array<[string, number]> = raw ? JSON.parse(raw) : [];
-        this.parseJson(scoreArray);
-    }
-
-    update() {
+    override update() {
         const rocketBody = this.rocket.body;
 
         if (!this.started) {

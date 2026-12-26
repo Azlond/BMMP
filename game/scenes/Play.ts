@@ -47,53 +47,53 @@ interface PlayData {
  * Every level (and every retry of a level) is a fresh restart of this scene.
  */
 export default class Play extends Phaser.Scene {
-    astronautConfig: AstronautConfig;
+    astronautConfig!: AstronautConfig;
 
-    levelNumber: number;
-    level: LevelConfig;
-    lifeCounter: number;
+    levelNumber!: number;
+    level!: LevelConfig;
+    lifeCounter!: number;
     /** score when the level started - restored when the level is retried */
-    oldScore: number;
-    score: number;
+    oldScore!: number;
+    score!: number;
 
-    cursors: Phaser.Types.Input.Keyboard.CursorKeys;
+    cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
 
-    map: Phaser.Tilemaps.Tilemap;
-    layer: Phaser.Tilemaps.TilemapLayer;
-    background1: Phaser.GameObjects.Image;
-    background2: Phaser.GameObjects.Image;
-    background3: Phaser.GameObjects.Image;
+    map!: Phaser.Tilemaps.Tilemap;
+    layer!: Phaser.Tilemaps.TilemapLayer;
+    background1!: Phaser.GameObjects.Image;
+    background2!: Phaser.GameObjects.Image;
+    background3!: Phaser.GameObjects.Image;
 
-    astronaut: Astronaut;
-    rocket: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
-    wall: Phaser.Types.Physics.Arcade.ImageWithStaticBody;
-    alienGroup: Phaser.GameObjects.Group;
-    toolGroup: Phaser.GameObjects.Group;
-    oxygenGroup: Phaser.GameObjects.Group;
+    astronaut!: Astronaut;
+    rocket!: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
+    wall!: Phaser.Types.Physics.Arcade.ImageWithStaticBody;
+    alienGroup!: Phaser.GameObjects.Group;
+    toolGroup!: Phaser.GameObjects.Group;
+    oxygenGroup!: Phaser.GameObjects.Group;
     /** HUD placeholder icon for each collectible tool */
-    toolSlots: Map<Tool, { icon: Phaser.GameObjects.Image; x: number }>;
-    toolsCollected: number;
+    toolSlots!: Map<Tool, { icon: Phaser.GameObjects.Image; x: number }>;
+    toolsCollected!: number;
 
-    scoreText: Phaser.GameObjects.Text;
-    oxygenTank: Phaser.GameObjects.Sprite;
-    oxygenCounter: number;
-    life?: Phaser.GameObjects.Sprite;
-    lifeTimer: number;
+    scoreText!: Phaser.GameObjects.Text;
+    oxygenTank!: Phaser.GameObjects.Sprite;
+    oxygenCounter!: number;
+    life: Phaser.GameObjects.Sprite | undefined;
+    lifeTimer!: number;
 
     /** oxygen countdown */
-    timer?: Phaser.Time.TimerEvent;
+    timer: Phaser.Time.TimerEvent | undefined;
     /** delay between the rocket launch and the cutscene */
-    timer2?: Phaser.Time.TimerEvent;
+    timer2: Phaser.Time.TimerEvent | undefined;
 
-    cutScene?: Phaser.GameObjects.Video;
-    videoOn: boolean;
-    levelEnding: boolean;
-    fallen: boolean;
-    rocketLaunched: boolean;
+    cutScene: Phaser.GameObjects.Video | undefined;
+    videoOn!: boolean;
+    levelEnding!: boolean;
+    fallen!: boolean;
+    rocketLaunched!: boolean;
 
-    pauseMenuActive: boolean;
-    isPaused: boolean;
-    pauseMenu?: Phaser.GameObjects.Container;
+    pauseMenuActive!: boolean;
+    isPaused!: boolean;
+    pauseMenu: Phaser.GameObjects.Container | undefined;
 
     constructor() {
         super({ key: SCENES.play });
@@ -528,7 +528,7 @@ export default class Play extends Phaser.Scene {
         }
     }
 
-    update(_time: number, delta: number) {
+    override update(_time: number, delta: number) {
         if (this.isPaused || this.levelEnding) {
             return;
         }
