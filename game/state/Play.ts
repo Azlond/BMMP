@@ -1,904 +1,654 @@
+import * as Phaser from 'phaser';
 import { Button } from '../comp/Button';
 import { toolLocations, Tools } from '../comp/tools';
 import { amountElements, charNames, Astronaut } from '../comp/astronaut';
-import { aliens, Alien } from '../comp/alien';
+import { aliens, Alien, ALIEN_SPEED } from '../comp/alien';
 import { oxygens, Oxygen } from '../comp/oxygen';
-/*
- * Play state - where the main action happens.
- * Levels, Player, Collectables and Enemy interactions are happening here
- */
-export default class Play extends Phaser.State {
-    /**
-     * @description Player settings object to pass onto the next state
-     * @type {PlayerConfig}
-     * @memberof Loading
-     */
+import { playCutscene } from '../comp/cutscene';
+
+/** Tile index of the collectible elements in the level tilemaps */
+const ELEMENT_TILE = 40;
+/** The original game logic was tuned for 60 updates per second */
+const FRAME_MS = 1000 / 60;
+
+const DEPTH_TOOLBAR = 10;
+const DEPTH_HUD = 11;
+const DEPTH_PAUSE_MENU = 50;
+
+type ArcadeObject = Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Physics.Arcade.Body | Phaser.Physics.Arcade.StaticBody | Phaser.Tilemaps.Tile;
+
+interface PlayData {
     playerConfig: PlayerConfig;
-
-    /**
-     * @description Media object, allows access to media files
-     * @type {Media}
-     * @memberof Loading
-     */
     media: Media;
+    activeAstronaut: number;
+    /** The following are only set when the scene restarts itself for a new level or a retry */
+    levelNumber?: number;
+    lifeCounter?: number;
+    score?: number;
+}
 
-    levelNumber: number;
-
-    finalLevel: number;
-
-    cursors: Phaser.CursorKeys;
-
-    spaceKey: Phaser.Key;
-
-    oxygenCounter: number;
-
-    oxygenTank: Phaser.Sprite;
-
-    lifeCounter: number;
-
-    timer: Phaser.Timer;
-
-    map: Phaser.Tilemap;
-
-    layer: Phaser.TilemapLayer;
-
-    score: number;
-
-    oldScore: number;
-
-    scoreText: Phaser.Text;
-
-    astronaut: Astronaut;
-
-    pliers: Tools;
-
-    screwdriver: Tools;
-
-    wrench: Tools;
-
-    collectpliers: Tools;
-
-    collectwrench: Tools;
-
-    collectscrewdriver: Tools;
-
-    nopliers: Tools;
-
-    nowrench: Tools;
-
-    noscrewdriver: Tools;
-
-    toolsCollected: number;
-
-    lifeTimer: number;
-
-    cutScene: Phaser.Video;
-
-    rocket: Phaser.Sprite;
-
-    timer2: Phaser.Timer;
-
-    alienGroup: Phaser.Group;
-
-    toolGroup: Phaser.Group;
-
-    oxygenGroup: Phaser.Group;
-
-    videoOn: boolean;
-
-    timer4: Phaser.Timer;
-
-    fallen: boolean;
-
-    rocketGone: boolean;
-
-    background1: Phaser.Image;
-
-    background2: Phaser.Image;
-
-    background3: Phaser.Image;
-
-    scoreElement: Phaser.Image;
-
+/*
+ * Play scene - where the main action happens.
+ * Levels, Player, Collectables and Enemy interactions are happening here.
+ * Every level (and every retry of a level) is a fresh restart of this scene.
+ */
+export default class Play extends Phaser.Scene {
+    playerConfig: PlayerConfig;
+    media: Media;
     activeAstronaut: number;
 
-    wall: Phaser.Sprite;
+    levelNumber: number;
+    finalLevel = 4;
+    lifeCounter: number;
+    /** score when the level started - restored when the level is retried */
+    oldScore: number;
+    score: number;
 
-    alien: Alien;
+    cursors: Phaser.Types.Input.Keyboard.CursorKeys;
 
-    oxygenBottle: Oxygen;
+    map: Phaser.Tilemaps.Tilemap;
+    layer: Phaser.Tilemaps.TilemapLayer;
+    background1: Phaser.GameObjects.Image;
+    background2: Phaser.GameObjects.Image;
+    background3: Phaser.GameObjects.Image;
+
+    astronaut: Astronaut;
+    rocket: Phaser.Physics.Arcade.Sprite;
+    wall: Phaser.Physics.Arcade.Sprite;
+    alienGroup: Phaser.GameObjects.Group;
+    toolGroup: Phaser.GameObjects.Group;
+    oxygenGroup: Phaser.GameObjects.Group;
+    /** HUD placeholder icon for each collectible tool */
+    toolSlots: Map<Tools, { icon: Phaser.GameObjects.Image; x: number }>;
+    toolsCollected: number;
+
+    scoreText: Phaser.GameObjects.Text;
+    oxygenTank: Phaser.GameObjects.Sprite;
+    oxygenCounter: number;
+    life?: Phaser.GameObjects.Sprite;
+    lifeTimer: number;
+
+    /** oxygen countdown */
+    timer?: Phaser.Time.TimerEvent;
+    /** delay between the rocket launch and the cutscene */
+    timer2?: Phaser.Time.TimerEvent;
+
+    cutScene?: Phaser.GameObjects.Video;
+    videoOn: boolean;
+    levelEnding: boolean;
+    fallen: boolean;
+    rocketLaunched: boolean;
 
     pauseMenuActive: boolean;
-
     isPaused: boolean;
-
-    pauseMenu: Phaser.Sprite;
-
-    videoBackground: Phaser.Sprite;
-
-    restartButton: Phaser.Button;
-
-    continueButton: Phaser.Button;
-
-    quitButton: Phaser.Button;
-
+    pauseMenu?: Phaser.GameObjects.Container;
     musicControl: Button;
-
     soundControl: Button;
 
-    life: Phaser.Sprite;
+    constructor() {
+        super({ key: 'play' });
+    }
+
+    init(data: PlayData) {
+        this.playerConfig = data.playerConfig;
+        this.media = data.media;
+        this.activeAstronaut = data.activeAstronaut;
+        this.levelNumber = data.levelNumber ?? 1;
+        this.lifeCounter = data.lifeCounter ?? 3;
+        this.oldScore = data.score ?? 0;
+    }
+
+    create() {
+        /* the clock is not reset when a scene restarts - it might still be paused from the pause menu */
+        this.time.paused = false;
+
+        this.score = this.oldScore;
+        this.toolsCollected = 0;
+        this.lifeTimer = 0;
+        this.fallen = false;
+        this.rocketLaunched = false;
+        this.videoOn = false;
+        this.levelEnding = false;
+        this.isPaused = false;
+        this.pauseMenuActive = false;
+        this.pauseMenu = undefined;
+        this.cutScene = undefined;
+        this.timer = undefined;
+        this.timer2 = undefined;
+        this.life = undefined;
+
+        this.cursors = this.input.keyboard!.createCursorKeys();
+        /* Space - either open the pause menu or skip the cutscene */
+        this.input.keyboard!.addCapture('SPACE');
+        this.input.keyboard!.on('keydown-SPACE', () => this.onSpace());
+
+        /* prevents the pause menu from opening right after a cutscene was skipped */
+        this.time.delayedCall(300, () => { this.pauseMenuActive = true; });
+
+        if (this.playerConfig.sound.musicOn && !this.media.backgroundMusic.isPlaying) {
+            this.media.backgroundMusic.play({ loop: true });
+        }
+
+        this.createLevel();
+        this.createColliders();
+    }
+
+    createLevel() {
+        const level = `level${this.levelNumber}`;
+
+        /* backgrounds, moved with a parallax effect while walking */
+        this.background3 = this.add.image(0, 0, `${level}background3`).setOrigin(0, 0);
+        this.background2 = this.add.image(0, 0, `${level}background2`).setOrigin(0, 0);
+        this.background1 = this.add.image(-15, 0, `${level}background1`).setOrigin(0, 0);
+
+        /* tilemap - the tileset names need to match the ones used in the Tiled JSON and Loading.ts */
+        this.map = this.make.tilemap({ key: level });
+        const tileset = this.map.addTilesetImage(`${level}_tilemap`, `${level}_tilemap`)!;
+        const groundTileset = this.map.addTilesetImage(`${level}_tilemap_ground`, `${level}_tilemap_ground`)!;
+        this.layer = this.map.createLayer('Kachelebene 1', [tileset, groundTileset], 0, 0) as Phaser.Tilemaps.TilemapLayer;
+
+        /* platforms: only collide from above, so it is possible to jump on them from beneath */
+        this.map.setCollisionBetween(1, 39, true, true, this.layer);
+        this.map.forEachTile((t: Phaser.Tilemaps.Tile) => {
+            t.collideDown = false;
+            t.collideLeft = false;
+            t.collideRight = false;
+        }, this, 0, 0, this.map.width, this.map.height, { isColliding: true }, this.layer);
+        /* ground: collides on all sides */
+        this.map.setCollision(41, true, true, this.layer);
+
+        this.cameras.main.setBounds(0, 0, this.map.widthInPixels, this.map.heightInPixels);
+        this.physics.world.setBounds(0, 0, this.map.widthInPixels, this.map.heightInPixels);
+
+        /* tool placeholder icons in the toolbar */
+        const pliersSlot = this.addHudImage(690, 10, 'tools', 0);
+        const wrenchSlot = this.addHudImage(720, 10, 'tools', 4);
+        const screwdriverSlot = this.addHudImage(755, 10, 'tools', 2);
+
+        /* collectible tools */
+        const pliers = new Tools(this, toolLocations[`${level}PliersX`], toolLocations[`${level}PliersY`], 1);
+        const wrench = new Tools(this, toolLocations[`${level}WrenchX`], toolLocations[`${level}WrenchY`], 5);
+        const screwdriver = new Tools(this, toolLocations[`${level}ScrewX`], toolLocations[`${level}ScrewY`], 3);
+        this.toolGroup = this.add.group([pliers, wrench, screwdriver]);
+        this.toolSlots = new Map([
+            [pliers, { icon: pliersSlot, x: 690 }],
+            [wrench, { icon: wrenchSlot, x: 720 }],
+            [screwdriver, { icon: screwdriverSlot, x: 755 }]
+        ]);
+
+        /* rocket at the end of the level - level 1 is shorter than the others */
+        this.rocket = this.physics.add.sprite(this.levelNumber === 1 ? 2246 : 4646, 69, `rocket${this.activeAstronaut}`, 0);
+        this.rocket.setOrigin(0, 0);
+        const rocketBody = this.rocket.body as Phaser.Physics.Arcade.Body;
+        rocketBody.updateFromGameObject();
+        rocketBody.allowGravity = false;
+        rocketBody.immovable = true;
+
+        /* astronaut */
+        const charKey = `char${this.activeAstronaut}`;
+        this.astronaut = new Astronaut(this, 100, 440, charKey);
+        if (!this.anims.exists(`${charKey}-walk`)) {
+            /* the Phaser CE version defined these with 26fps, but always played them with 6fps (walk) and 12fps (jump) */
+            this.anims.create({ key: `${charKey}-walk`, frames: this.anims.generateFrameNumbers(charKey, { start: 1, end: 5 }), frameRate: 6, repeat: -1 });
+            this.anims.create({ key: `${charKey}-jump`, frames: this.anims.generateFrameNumbers(charKey, { start: 6, end: 23 }), frameRate: 12, repeat: -1 });
+            this.anims.create({ key: `${charKey}-stop`, frames: this.anims.generateFrameNumbers(charKey, { frames: [0] }), frameRate: 6, repeat: -1 });
+        }
+        this.cameras.main.startFollow(this.astronaut);
+
+        /* score */
+        this.addHudImage(9, 10, 'elementScore');
+        this.scoreText = this.add.text(45, 12, String(this.score), {
+            fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff'
+        }).setScrollFactor(0).setDepth(DEPTH_HUD);
+
+        /* invisible wall, so the astronaut can't walk out of the level on the left side */
+        this.wall = this.physics.add.sprite(-10, 0, 'invisWall').setOrigin(0, 0);
+        const wallBody = this.wall.body as Phaser.Physics.Arcade.Body;
+        wallBody.updateFromGameObject();
+        wallBody.allowGravity = false;
+        wallBody.immovable = true;
+
+        /* aliens */
+        if (!this.anims.exists('alien-walk')) {
+            this.anims.create({ key: 'alien-walk', frames: this.anims.generateFrameNumbers('alien', { start: 0, end: 7 }), frameRate: 7, repeat: -1 });
+            this.anims.create({ key: 'alien-stop', frames: this.anims.generateFrameNumbers('alien', { frames: [0] }), frameRate: 7, repeat: -1 });
+        }
+        this.alienGroup = this.add.group();
+        const alienInfo = aliens[level];
+        for (let i = 1; i <= alienInfo.amount; i++) {
+            const [x, y, distance] = alienInfo.coordinates[`alien${i}`];
+            const alien = new Alien(this, x, y, distance);
+            alien.anims.play('alien-walk');
+            this.alienGroup.add(alien);
+        }
+
+        /* oxygen bottles */
+        this.oxygenGroup = this.add.group();
+        const oxygenInfo = oxygens[level];
+        for (let i = 1; i <= oxygenInfo.amount; i++) {
+            const [x, y] = oxygenInfo.coordinates[`oxygen${i}`];
+            this.oxygenGroup.add(new Oxygen(this, x, y));
+        }
+
+        /* oxygen tank display */
+        if (!this.anims.exists('tank-blink-3')) {
+            for (let i = 1; i <= 3; i++) {
+                this.anims.create({ key: `tank-blink-${i}`, frames: this.anims.generateFrameNumbers('tank', { frames: [i, 0] }), frameRate: 5, repeat: -1 });
+            }
+        }
+        this.oxygenTank = this.add.sprite(750, 510, 'tank').setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH_HUD);
+        this.refillOxygen();
+
+        /* toolbar and life counter */
+        this.add.image(0, 0, 'toolbar').setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH_TOOLBAR);
+        this.showLife(this.lifeCounter);
+    }
+
+    createColliders() {
+        this.physics.add.collider(this.astronaut, this.layer);
+        this.physics.add.collider(this.astronaut, this.wall);
+        this.physics.add.collider(this.alienGroup, this.layer);
+        this.physics.add.collider(this.rocket, this.layer);
+        this.physics.add.collider(this.astronaut, this.rocket, () => this.hitFinish());
+        this.physics.add.overlap(this.astronaut, this.alienGroup, () => this.collideWithAlien());
+        this.physics.add.overlap(this.astronaut, this.toolGroup, (_a, tool) => this.collectTools(tool as Tools));
+        this.physics.add.overlap(this.astronaut, this.oxygenGroup, (_a, bottle) => this.collectOxygen(bottle as Oxygen));
+        /* elements are non-colliding tiles, a collider would never see them */
+        this.physics.add.overlap(
+            this.astronaut,
+            this.layer,
+            (_a, tile) => this.collectElement(tile as Phaser.Tilemaps.Tile),
+            (_a: ArcadeObject, tile: ArcadeObject) => (tile as Phaser.Tilemaps.Tile).index === ELEMENT_TILE
+        );
+    }
+
+    addHudImage(x: number, y: number, key: string, frame?: number): Phaser.GameObjects.Image {
+        return this.add.image(x, y, key, frame).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH_HUD);
+    }
+
+    /* reload the scene, either with the next level or to retry the current one */
+    loadLevel(mode: 'next' | 'restart') {
+        this.scene.restart({
+            playerConfig: this.playerConfig,
+            media: this.media,
+            activeAstronaut: this.activeAstronaut,
+            levelNumber: this.levelNumber,
+            lifeCounter: this.lifeCounter,
+            score: mode === 'restart' ? this.oldScore : this.score
+        } satisfies PlayData);
+    }
+
+    playSound(sound: Phaser.Sound.BaseSound, config?: Phaser.Types.Sound.SoundConfig) {
+        if (this.playerConfig.sound.soundOn) {
+            sound.play(config);
+        }
+    }
+
+    /* full tank, counting down again */
+    refillOxygen() {
+        this.timer?.remove(false);
+        this.oxygenTank.anims.stop();
+        this.oxygenCounter = 9;
+        this.oxygenTank.setFrame(this.oxygenCounter);
+        this.oxygenCounter -= 1;
+        this.timer = this.time.addEvent({
+            delay: this.levelNumber === 1 ? 5000 : 3000,
+            callback: this.changeDisplay,
+            callbackScope: this,
+            loop: true
+        });
+    }
 
     /* change the sprite for the oxygen counter */
     changeDisplay() {
         if (this.oxygenCounter > 3) {
-            this.oxygenTank.frame = this.oxygenCounter;
+            this.oxygenTank.setFrame(this.oxygenCounter);
             this.oxygenCounter -= 1;
-        } else if (this.oxygenCounter < 4 && this.oxygenCounter > 0) {
-            this.oxygenTank.animations.add('blink1', [this.oxygenCounter, 0], 5, true);
-            this.oxygenTank.animations.play('blink1');
+        } else if (this.oxygenCounter > 0) {
+            this.oxygenTank.anims.play(`tank-blink-${this.oxygenCounter}`);
             this.oxygenCounter -= 1;
-        } else if (this.oxygenCounter === 0) {
-            this.oxygenTank.animations.stop();
-            this.oxygenTank.frame = 0;
-            this.lifeCounter -= 1;
-            if (this.playerConfig.sound.soundOn) {
-                this.media.loseLifeSound.play();
-            }
-            this.checkLifeCounter();
-            this.timer.stop();
-            this.loadLevel('restart');
         } else {
-            this.timer.stop();
-        }
-    }
-
-    /* edit the music settings */
-    changeMusicOnPauseMenu() {
-        if (this.playerConfig.sound.soundOn) {
-            this.media.buttonSound.play('', 0, 0.2);
-        }
-        this.musicControl.getButton().setFrames(this.playerConfig.sound.musicOn ? 1 : 0);
-        this.media.backgroundMusic.resume();
-    }
-
-    /* edit the sound settings */
-    changeSoundOnPauseMenu() {
-        if (this.playerConfig.sound.soundOn) {
-            this.media.buttonSound.play('', 0, 0.2);
-        }
-        this.soundControl.getButton().setFrames(this.playerConfig.sound.soundOn ? 1 : 0);
-    }
-
-    /* check if the player is dead */
-    checkLifeCounter() {
-        if (this.lifeCounter === 0) {
-            if (this.playerConfig.sound.soundOn) {
-                this.media.gameOverSound.play();
-            }
-            this.game.state.start('gameOver', true, false, this.playerConfig, this.media);
-        }
-    }
-
-    /* collecting an element and removing it from thethis.game */
-    collectElement(astronaut: Astronaut, tile: Phaser.Tile) {
-        const str = astronaut.key.toString();
-        /* check to see if it is actually the astronaut collecting the element and not an alien */
-        if (str.includes('char')) {
-            this.map.removeTile(tile.x, tile.y, this.layer);
-            if (this.playerConfig.sound.soundOn) {
-                this.media.collectElementSound.play();
-            }
-            this.score += 5;
-            this.scoreText.text = String(this.score);
-
-            /* count up total collecting element for each level - if all elements are collected, the astronaut may get a bonus life */
-            this.astronaut.collected++;
-            return false;
-        }
-        return true; //TODO: why return?
-    }
-
-    /*
-     * collect Oxygen bottles, refill the oxygen tank
-     */
-    collectOxygen(_astronaut: Astronaut, oxygenBottle: Phaser.Sprite) {
-        oxygenBottle.kill();
-        this.timer.stop();
-        if (this.playerConfig.sound.soundOn) {
-            this.media.collectOxygenSound.play();
-        }
-        this.oxygenCounter = 9;
-        this.oxygenTank.kill();
-        this.oxygenTank = this.game.add.sprite(750, 510, 'tank');
-        this.oxygenTank.frame = this.oxygenCounter;
-        this.oxygenTank.fixedToCamera = true;
-        this.oxygenCounter -= 1;
-        this.timeDown();
-    }
-
-    /*
-     * called when the player overlaps with the tools
-     */
-    collectTools(_astronaut: Astronaut, tools: Phaser.Sprite) {
-        if (tools === this.collectpliers) {
-            this.nopliers.kill();
-            if (this.playerConfig.sound.soundOn) {
-                this.media.collectToolSound.play();
-            }
-            this.pliers = new Tools(this.game, 690, 10, 1);
-            this.game.add.existing(this.pliers);
-            this.pliers.fixedToCamera = true;
-        }
-        if (tools === this.collectscrewdriver) {
-            this.noscrewdriver.kill();
-            if (this.playerConfig.sound.soundOn) {
-                this.media.collectToolSound.play();
-            }
-            this.screwdriver = new Tools(this.game, 755, 10, 3);
-            this.game.add.existing(this.screwdriver);
-            this.screwdriver.fixedToCamera = true;
-        }
-        if (tools === this.collectwrench) {
-            this.nowrench.kill();
-            if (this.playerConfig.sound.soundOn) {
-                this.media.collectToolSound.play();
-            }
-            this.wrench = new Tools(this.game, 720, 10, 5);
-            this.game.add.existing(this.wrench);
-            this.wrench.fixedToCamera = true;
-        }
-        tools.kill();
-        this.toolsCollected += 1;
-    }
-
-    /*
-     * called when player collides with an alien
-     *
-     * lifeTimer is needed to make the player survive the contact after a life has already been lost
-     */
-    collideWithAlien(_astronaut: Astronaut, _alien: Alien) {
-        if (this.game.time.now > this.lifeTimer) {
+            /* out of oxygen */
+            this.timer?.remove(false);
+            this.oxygenTank.anims.stop();
+            this.oxygenTank.setFrame(0);
             this.lifeCounter -= 1;
-            if (this.playerConfig.sound.soundOn) {
-                this.media.collideWithAlienSound.play();
-            }
-            this.showLife(this.lifeCounter);
-
-            this.lifeTimer = this.game.time.now + 1000;
-
-            this.checkLifeCounter();
-        }
-    }
-
-    /* continue thethis.game - used in the pause menu */
-    continueGame() {
-        this.isPaused = false;
-        this.astronaut.body.allowGravity = true;
-        this.timer.resume();
-
-        for (const enemy of this.alienGroup.children as Alien[]) {
-            enemy.body.velocity.x = enemy.scale.x === 1 ? 50 : -50;
-        }
-
-        if (this.rocket.body.y !== 69) {
-            this.rocket.body.velocity.y = -150;
-            this.timer2.resume();
-        }
-
-        this.pauseMenu.kill();
-        this.pauseMenuActive = true;
-    }
-
-    create() {
-        /* Physics for the platforms */
-        this.game.physics.startSystem(Phaser.Physics.ARCADE);
-
-        /* reduces jump height */
-        this.game.physics.arcade.gravity.y = 300;
-
-        /* score at the beginning of thethis.game */
-        this.score = 0;
-        this.lifeCounter = 3;
-
-        /* first level */
-        this.levelNumber = 1;
-        /* last level */
-        this.finalLevel = 4;
-
-        /* Keyboard controls */
-        this.cursors = this.game.input.keyboard.createCursorKeys();
-
-        /* loads the first level level number, has to be increased once the player has reached the finish line */
-        this.loadLevel('');
-
-        /* Space key for pause menu and skipping videos */
-        this.spaceKey = this.game.input.keyboard.addKey(Phaser.Keyboard.SPACEBAR);
-        this.game.input.keyboard.addKeyCapture(Phaser.Keyboard.SPACEBAR);
-    }
-
-    /* show the pause menu */
-    createPauseMenu() {
-        this.isPaused = true;
-        this.pauseMenuActive = false;
-
-        this.pauseMenu = this.game.add.sprite(400, 300, 'pauseBackground');
-        this.pauseMenu.alpha = 1.0;
-        this.pauseMenu.anchor.set(0.5);
-        this.pauseMenu.fixedToCamera = true;
-
-        this.musicControl = new Button(this.game, 75, -165, this.playerConfig.sound.musicOn ? 1 : 0, () => this.changeMusicOnPauseMenu(), 'controlSound');
-        this.pauseMenu.addChild(this.musicControl.getButton());
-
-        this.soundControl = new Button(this.game, -20, -70, this.playerConfig.sound.soundOn ? 1 : 0, () => this.changeSoundOnPauseMenu(), 'controlSound');
-        this.pauseMenu.addChild(this.soundControl.getButton());
-
-        this.restartButton = this.game.add.button(
-            -300,
-            180,
-            'restartButton',
-            () => {
-                this.restart();
-            },
-            this,
-            1,
-            0
-        );
-        this.pauseMenu.addChild(this.restartButton);
-
-        this.continueButton = this.game.add.button(
-            -50,
-            180,
-            'continueButton',
-            () => {
-                this.continueGame();
-            },
-            this,
-            1,
-            0
-        );
-        this.pauseMenu.addChild(this.continueButton);
-
-        this.quitButton = this.game.add.button(210, 185, 'quitButton', this.quitGame, this, 1, 0);
-        this.pauseMenu.addChild(this.quitButton);
-    }
-
-    /* go to next level */
-    endLevel() {
-        this.cutScene.stop();
-
-        this.levelNumber += 1;
-        this.loadLevel('');
-    }
-
-    /*
-     * called when the player collides with the rocket
-     *
-     * checks if all tools have been collected
-     *
-     * awards 25 points for finishing the level
-     *
-     * awards an extra life if the player has less then 3 and has collected all elements
-     *
-     */
-    hitFinish(_astronaut: Astronaut, _finish: boolean) {
-        if (this.toolsCollected === 3) {
-            this.astronaut.kill();
-            this.timer.stop();
-            if (this.playerConfig.sound.soundOn) {
-                this.media.completeLevelSound.play();
-            }
-            this.rocket.body.immovable = false;
-            this.rocket.body.velocity.y = -150;
-            this.rocket.animations.play('full');
-            this.score += 25;
-            this.scoreText.text = String(this.score);
-
-            if (this.astronaut.collected === amountElements[`level${this.levelNumber}`] && this.lifeCounter < 3) {
-                this.lifeCounter += 1;
-                this.showLife(this.lifeCounter);
-            }
-
-            this.timer2 = this.game.time.create(false);
-            this.timer2.add(3500, this.playVideo, this);
-            this.timer2.start();
-        }
-    }
-
-    /**
-     * @description Implementation of init is required to receive state objects
-     * @param {PlayerConfig} playerConfig
-     * @param {Media} media
-     * @memberof Loading
-     */
-    init(playerConfig: PlayerConfig, media: Media, activeAstronaut: number) {
-        this.playerConfig = playerConfig;
-        this.media = media;
-        this.activeAstronaut = activeAstronaut;
-    }
-
-    /* function to load each level */
-    loadLevel(string: string) {
-        /* reset values */
-
-        /* if a map exists, so do all other objects - we need to destroy them. */
-        if (this.map != null) {
-            this.map.destroy();
-            this.astronaut.destroy();
-            this.layer.destroy();
-            this.rocket.destroy();
-            this.nopliers.destroy();
-            this.nowrench.destroy();
-            this.noscrewdriver.destroy();
-            this.alienGroup.destroy();
-            this.toolGroup.destroy();
-            this.oxygenGroup.destroy();
-            this.timer.stop();
-        }
-
-        if (this.videoOn) {
-            this.videoOn = false;
-        }
-
-        this.timer4 = this.game.time.create(false);
-        this.timer4.add(300, this.startPauseMenu, this);
-        this.timer4.start();
-
-        if (this.playerConfig.sound.musicOn) {
-            this.media.backgroundMusic.play();
-            this.media.backgroundMusic.loopFull();
-        }
-
-        this.toolsCollected = 0;
-        this.lifeTimer = 0;
-        this.fallen = false;
-        this.rocketGone = false;
-
-        /* if a new level is loaded (string !=restart), the current score is the new oldScore, else we keep the oldScore */
-        if (string !== 'restart') {
-            this.oldScore = this.score;
-        }
-
-        /* loading the backgrounds */
-        this.background3 = this.game.add.image(0, 0, `level${this.levelNumber}background3`);
-        this.background2 = this.game.add.image(0, 0, `level${this.levelNumber}background2`);
-        this.background1 = this.game.add.image(-15, 0, `level${this.levelNumber}background1`);
-
-        /*
-         * adds the tile map to thethis.game
-         *
-         * !Tilemap JSON files need to be created with the CSV preset and not base64 compressed, or this won't work!
-         */
-        this.map = this.game.add.tilemap(`level${this.levelNumber}`);
-
-        /* the second parameter needs to be the same as the one used in loading.js */
-        this.map.addTilesetImage(`level${this.levelNumber}_tilemap`, `level${this.levelNumber}_tilemap`);
-        this.map.addTilesetImage(`level${this.levelNumber}_tilemap_ground`, `level${this.levelNumber}_tilemap_ground`);
-
-        /* collision for the platforms */
-        this.map.setCollisionBetween(1, 39);
-
-        /* player may only collide with platform top, so that it is possible to jump on one from beneath it. */
-        this.map.forEach((t: Phaser.Tile) => {
-            if (t) {
-                t.collideDown = false;
-                t.collideLeft = false;
-                t.collideRight = false;
-            }
-        }, this.game, 0, 0, this.map.width, this.map.height, this.layer);
-
-        /* collision with the ground */
-        this.map.setCollision(41);
-
-        /* element collision, with callBackFunction for the score */
-        this.map.setTileIndexCallback(40, this.collectElement, this);
-
-        /* the parameter can be found in the JSON Tiled-file */
-        this.layer = this.map.createLayer('Kachelebene 1');
-
-        /* This resizes thethis.game world to match the layer dimensions */
-        this.layer.resizeWorld();
-
-        /* add tool-placeholder icons for toolbar */
-        this.nopliers = new Tools(this.game, 690, 10, 0);
-        this.game.add.existing(this.nopliers);
-        this.nopliers.fixedToCamera = true;
-
-        this.nowrench = new Tools(this.game, 720, 10, 4);
-        this.game.add.existing(this.nowrench);
-        this.nowrench.fixedToCamera = true;
-
-        this.noscrewdriver = new Tools(this.game, 755, 10, 2);
-        this.game.add.existing(this.noscrewdriver);
-        this.noscrewdriver.fixedToCamera = true;
-
-        /* add tools to the levels */
-        this.toolGroup = this.game.add.group();
-
-        this.collectpliers = new Tools(
-            this.game,
-            toolLocations[`level${this.levelNumber}PliersX`],
-            toolLocations[`level${this.levelNumber}PliersY`],
-            1
-        );
-        this.game.add.existing(this.collectpliers);
-        this.collectpliers.body.allowGravity = false;
-        this.toolGroup.add(this.collectpliers);
-
-        this.collectwrench = new Tools(
-            this.game,
-            toolLocations[`level${this.levelNumber}WrenchX`],
-            toolLocations[`level${this.levelNumber}WrenchY`],
-            5
-        );
-        this.game.add.existing(this.collectwrench);
-        this.collectwrench.body.allowGravity = false;
-        this.toolGroup.add(this.collectwrench);
-
-        this.collectscrewdriver = new Tools(
-            this.game,
-            toolLocations[`level${this.levelNumber}ScrewX`],
-            toolLocations[`level${this.levelNumber}ScrewY`],
-            3
-        );
-        this.game.add.existing(this.collectscrewdriver);
-        this.collectscrewdriver.body.allowGravity = false;
-        this.toolGroup.add(this.collectscrewdriver);
-
-        /*
-         * adds the rocket
-         *
-         * if-clause needed because level 1 is only half as long as the other levels
-         *
-         * rocket needs to be immovable until player is inside so that it can't be kicked around
-         *
-         * no gravity to make departure cleaner
-         */
-
-        this.rocket = this.game.add.sprite(this.levelNumber === 1 ? 2246 : 4646, 69, `rocket${this.activeAstronaut}`);
-        this.game.physics.arcade.enableBody(this.rocket);
-        this.rocket.body.allowGravity = false;
-        this.rocket.body.immovable = true;
-        this.rocket.animations.add('empty', [0], 1, true);
-        this.rocket.animations.add('full', [1], 1, true);
-        this.rocket.animations.play('empty');
-
-        /* adds the character */
-        this.astronaut = new Astronaut(this.game, 100, 440, `char${this.activeAstronaut}`);
-        this.game.add.existing(this.astronaut);
-        this.astronaut.animations.add('walk', [1, 2, 3, 4, 5], 26, true);
-        this.astronaut.animations.add('jump', [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], 26, true);
-        this.astronaut.animations.add('stop', [0], 26, true);
-        this.astronaut.anchor.setTo(0.5, 0.5);
-        this.game.camera.follow(this.astronaut);
-
-        /* update the score */
-        this.score = this.oldScore;
-
-        /* add Score to toolbar */
-        this.scoreElement = this.game.add.image(9, 10, 'elementScore');
-        this.scoreElement.fixedToCamera = true;
-        this.scoreText = this.game.add.text(45, 12, String(this.score), {
-            font: '30px Raleway',
-            fill: '#ffffff'
-        });
-        this.scoreText.fixedToCamera = true;
-
-        /* adding the invisible Wall to make sure the character can't walk out of the screen on the left side */
-
-        this.wall = this.game.add.sprite(-10, 0, 'invisWall');
-        this.game.physics.arcade.enableBody(this.wall);
-        this.wall.body.allowGravity = false;
-        this.wall.body.immovable = true;
-
-        /* add aliens */
-        this.alienGroup = this.game.add.group();
-
-        const alienInfo = aliens[`level${this.levelNumber}`];
-        const amountAliens = alienInfo.amount;
-        const alienCoordinates = alienInfo.coordinates;
-
-        for (let i = 1; i <= amountAliens; i++) {
-            this.alien = new Alien(this.game, alienCoordinates[`alien${i}`][0], alienCoordinates[`alien${i}`][1], alienCoordinates[`alien${i}`][2]);
-            this.game.add.existing(this.alien);
-            this.alien.animations.add('walk', [0, 1, 2, 3, 4, 5, 6, 7], 7, true);
-            this.alien.animations.add('stop', [0], 7, true);
-            this.alien.anchor.setTo(0.5, 0.5);
-            this.alien.animations.play('walk');
-            this.alienGroup.add(this.alien);
-        }
-
-        /* add oxygen bottles */
-        this.oxygenGroup = this.game.add.group();
-
-        const oxygenInfo = oxygens[`level${this.levelNumber}`];
-        const amountOxygen = oxygenInfo.amount;
-        const oxygenCoordinates = oxygenInfo.coordinates;
-
-        for (let i = 1; i <= amountOxygen; i++) {
-            this.oxygenBottle = new Oxygen(this.game, oxygenCoordinates[`oxygen${i}`][0], oxygenCoordinates[`oxygen${i}`][1]);
-            this.game.add.existing(this.oxygenBottle);
-            this.oxygenGroup.add(this.oxygenBottle);
-        }
-
-        /* shows oxygen-counter in each level */
-        this.oxygenCounter = 9;
-        this.oxygenTank = this.game.add.sprite(750, 510, 'tank');
-        this.oxygenTank.frame = this.oxygenCounter;
-        this.oxygenTank.fixedToCamera = true;
-        this.oxygenCounter -= 1;
-        this.timeDown();
-
-        /* shows life counter in each level */
-        const bar = this.game.add.sprite(0, 0, 'toolbar');
-        bar.fixedToCamera = true;
-        this.showLife(this.lifeCounter);
-    }
-
-    /* play the cutScene between levels */
-    playVideo() {
-        this.timer2.stop();
-        this.media.backgroundMusic.stop();
-        this.videoOn = true;
-
-        /* kill pause if active */
-        this.pauseMenuActive = false;
-        this.isPaused = false;
-        if (this.pauseMenu != null) {
-            this.pauseMenu.kill();
-        }
-
-        if (this.levelNumber < this.finalLevel) {
-            this.videoBackground = this.game.add.sprite(this.levelNumber === 1 ? 1600 : 4000, 8, 'startBackground');
-            this.cutScene = this.game.add.video(`${charNames[this.activeAstronaut]}animation${this.levelNumber}`, `./assets/videos/${charNames[this.activeAstronaut]}_animation${this.levelNumber}.mkv`);
-            if (!this.playerConfig.sound.soundOn) {
-                this.cutScene.mute = true;
-            } else {
-                this.cutScene.mute = false;
-            }
-            this.cutScene.add(this.videoBackground);
-            this.cutScene.play();
-            this.cutScene.onComplete.add(() => {
-                this.endLevel();
-            }, this);
-
-            this.videoBackground.bringToTop();
-        } else {
-            /* award points for remaining lives */
-            this.score += 50 * this.lifeCounter;
-            this.game.state.start('bonus', false, false, this.playerConfig, this.media, this.activeAstronaut, this.score);
-        }
-    }
-
-    /* stop Astronaut and alien movement */
-    pauseGame() {
-        this.astronaut.body.velocity.x = 0;
-        this.astronaut.body.velocity.y = 0;
-        if (this.rocket.body.velocity.y !== 0) {
-            this.rocket.body.velocity.y = 0;
-            this.timer2.pause();
-        }
-        this.astronaut.body.allowGravity = false;
-        this.astronaut.animations.play('stop', 6, true);
-
-        for (const enemy of this.alienGroup.children as Alien[]) {
-            enemy.body.velocity.x = 0;
-            if (this.isPaused) {
-                enemy.animations.play('stop');
-            }
-        }
-    }
-
-    /* quits thethis.game - used in the pause menu */
-    quitGame() {
-        this.isPaused = false;
-        this.game.state.start('intro', true, false, this.playerConfig, this.media);
-        this.pauseMenuActive = true;
-    }
-
-    /* restart the level - used in the pause menu */
-    restart() {
-        this.isPaused = false;
-        this.lifeCounter = 3;
-        this.loadLevel('restart');
-        this.pauseMenuActive = true;
-    }
-
-    showLife(lifeCounter: number) {
-        if (lifeCounter !== 3) {
-            this.life.kill();
-        }
-
-        this.life = this.game.add.sprite(375.5, 6, 'lifeCounter');
-        this.life.fixedToCamera = true;
-
-        switch (lifeCounter) {
-            case 3:
-                this.life.frame = 0;
-                break;
-            case 2:
-                this.life.frame = 1;
-                break;
-            case 1:
-                this.life.frame = 2;
-                break;
-            case 0:
-                this.life.frame = 3;
-                break;
-            default:
-                this.life.kill();
-                break;
-        }
-    }
-
-    /* pause thethis.game */
-    startPauseMenu() {
-        this.pauseMenuActive = true;
-        this.timer4.stop();
-    }
-
-    /*
-     * Countdown for the oxygen-timer
-     *
-     * Different value for the tutorial, to make reading the instructions easier
-     */
-    timeDown() {
-        const countdown = this.levelNumber === 1 ? 5000 : 3000;
-        this.timer = this.game.time.create(false);
-        this.timer.loop(countdown, this.changeDisplay, this);
-        this.timer.start();
-    }
-
-    update() {
-        /* collision between astronaut/alien/rocket and the platform/ground layer */
-        this.game.physics.arcade.collide(this.astronaut, this.layer);
-        this.game.physics.arcade.collide(this.astronaut, this.wall);
-        this.game.physics.arcade.collide(this.alienGroup, this.layer);
-        this.game.physics.arcade.collide(this.rocket, this.layer);
-
-        /* collision between astronaut and rocket/alien */
-        this.game.physics.arcade.collide(this.astronaut, this.rocket, this.hitFinish, undefined, this);
-        this.game.physics.arcade.overlap(this.astronaut, this.alienGroup, this.collideWithAlien, undefined, this);
-
-        /* collision between astronaut and tools */
-        // this.game.physics.arcade.overlap(this.astronaut, this.collectscrewdriver, this.collectTools, null, this);
-        // this.game.physics.arcade.overlap(this.astronaut, this.collectwrench, this.collectTools, null, this);
-        // this.game.physics.arcade.overlap(this.astronaut, this.collectpliers, this.collectTools, null, this);
-        this.game.physics.arcade.overlap(this.astronaut, this.toolGroup, this.collectTools, undefined, this);
-
-        /* collision between astronaut and oxygen */
-        this.game.physics.arcade.overlap(this.astronaut, this.oxygenGroup, this.collectOxygen, undefined, this);
-
-        /* interaction that must not happen if thethis.game is paused */
-        if (!this.isPaused) {
-            /*
-             * Moving the player
-             *
-             * based on http://phaser.io/examples/v2/arcade-physics/platformer-tight
-             *
-             * the second condition is needed to make the backgrounds stop moving once the player is inside the rocket
-             */
-
-            /* Astronaut going left, backgrounds moving right */
-            if (this.cursors.left.isDown && this.rocket.body.y === 69) {
-                this.astronaut.body.velocity.x = -175;
-                if (this.astronaut.body.onFloor()) {
-                    this.astronaut.animations.play('walk', 6, true);
-                }
-                this.astronaut.scale.x = -1;
-                if (this.astronaut.body.x > 50) {
-                    this.background2.x += 0.25;
-                    this.background1.x += 0.3;
-                }
-                /* Astronaut going right, backgrounds moving left */
-            } else if (this.cursors.right.isDown && this.rocket.body.y === 69) {
-                this.astronaut.body.velocity.x = 175;
-                this.astronaut.scale.x = 1;
-                if (this.astronaut.body.onFloor()) {
-                    this.astronaut.animations.play('walk', 6, true);
-                }
-                /* second parameter needed because level 1 is shorter than the other levels */
-                if ((this.astronaut.body.x < 2200 && this.levelNumber === 1) || (this.astronaut.body.x < 4600 && this.levelNumber !== 1)) {
-                    this.background2.x -= 0.25;
-                    this.background1.x -= 0.3;
-                }
-                /* Astronaut is not moving on x-Axis - play stop sprite only when Astronaut is on the ground, so that is no interference with the jump animation */
-            } else {
-                this.astronaut.body.velocity.x = 0;
-                if (this.astronaut.body.onFloor()) {
-                    this.astronaut.animations.play('stop', 6, true);
-                }
-            }
-
-            /* Jumping */
-            if (this.cursors.up.isDown) {
-                this.astronaut.animations.play('jump', 12, true);
-                if (this.astronaut.body.onFloor()) {
-                    this.astronaut.body.velocity.y = -700;
-                }
-            }
-
-            /*
-             * alien movement and interaction
-             */
-            for (const enemy of this.alienGroup.children as Alien[]) {
-                enemy.animations.play('walk');
-
-                /* increase path counter */
-                if (enemy.pathCounter >= 0) {
-                    enemy.pathCounter++;
-                }
-
-                /* enemy is at its turning point, pathCounter has reached the distance */
-                if (enemy.pathCounter >= enemy.distance) {
-                    enemy.pathCounter = 0;
-                    enemy.scale.x = -enemy.scale.x;
-                    enemy.body.velocity.x = -enemy.body.velocity.x;
-                }
-
-                /*
-                 * simple AI, always moving towards the Astronaut if s/he is within walking distance
-                 *
-                 * timers needed to give the Astronaut the chance to jump over alien. Without the timers, the alien would change direction instantly
-                 */
-
-                /* enemy facing right, Astronaut is within walking distance but alien faces the wrong way */
-                if (enemy.scale.x === 1 && (this.astronaut.body.x > enemy.body.x - enemy.pathCounter && this.astronaut.body.x < enemy.body.x + (enemy.distance - enemy.pathCounter)) && this.astronaut.body.x < enemy.body.x) {
-                    if (!enemy.timerLSet) {
-                        enemy.turnLTimer = this.game.time.now + 100;
-                        enemy.timerLSet = true;
-                    }
-
-                    if (this.game.time.now > enemy.turnLTimer) {
-                        enemy.scale.x = -enemy.scale.x;
-                        enemy.pathCounter = enemy.distance - enemy.pathCounter;
-                        enemy.body.velocity.x = -enemy.body.velocity.x;
-                        enemy.timerLSet = false;
-                    }
-                /* enemy facing left, Astronaut is within walking distance but alien faces the wrong way */
-                } else if (enemy.scale.x !== 1 && (this.astronaut.body.x > enemy.body.x - (enemy.distance - enemy.pathCounter) && this.astronaut.body.x < enemy.body.x + enemy.pathCounter) && this.astronaut.body.x > enemy.body.x) {
-                    if (!enemy.timerRSet) {
-                        enemy.turnRTimer = this.game.time.now + 100;
-                        enemy.timerRSet = true;
-                    }
-
-                    if (this.game.time.now > enemy.turnRTimer) {
-                        enemy.scale.x = -enemy.scale.x;
-                        enemy.pathCounter = enemy.distance - enemy.pathCounter;
-                        enemy.body.velocity.x = -enemy.body.velocity.x;
-                        enemy.timerRSet = false;
-                    }
-                }
-            }
-        }
-
-        /*
-         * check if the player has fallen into a rift
-         *
-         * if the player has more than 0 lives left, restart the level
-         */
-        if (this.astronaut.body.y > 600 && !this.fallen) {
-            this.lifeCounter -= 1;
-            if (this.playerConfig.sound.soundOn) {
-                this.media.loseLifeSound.play();
-            }
-            this.showLife(this.lifeCounter);
-            this.fallen = true;
-            this.checkLifeCounter();
-            if (this.lifeCounter !== 0) {
+            this.playSound(this.media.loseLifeSound);
+            if (!this.checkLifeCounter()) {
                 this.loadLevel('restart');
             }
         }
+    }
 
-        /* Space pressed - either open the pause menu, or skip the cutScene */
-        if (this.spaceKey.isDown) {
-            if (this.pauseMenuActive) {
-                this.isPaused = true;
-                this.timer.pause();
-                this.pauseGame();
-                this.createPauseMenu();
-            } else if (this.videoOn) {
-                this.endLevel();
+    /* returns true (and ends the game) if the player has no lives left */
+    checkLifeCounter(): boolean {
+        if (this.lifeCounter > 0) {
+            return false;
+        }
+        this.playSound(this.media.gameOverSound);
+        this.scene.start('gameOver', { playerConfig: this.playerConfig, media: this.media });
+        return true;
+    }
+
+    collectElement(tile: Phaser.Tilemaps.Tile) {
+        this.layer.removeTileAt(tile.x, tile.y);
+        this.playSound(this.media.collectElementSound);
+        this.score += 5;
+        this.scoreText.setText(String(this.score));
+        /* if all elements of a level are collected, the astronaut may get a bonus life */
+        this.astronaut.collected++;
+    }
+
+    collectOxygen(oxygenBottle: Oxygen) {
+        oxygenBottle.disableBody(true, true);
+        this.playSound(this.media.collectOxygenSound);
+        this.refillOxygen();
+    }
+
+    collectTools(tool: Tools) {
+        const slot = this.toolSlots.get(tool);
+        if (!slot) return;
+        tool.disableBody(true, true);
+        this.playSound(this.media.collectToolSound);
+        slot.icon.destroy();
+        this.addHudImage(slot.x, 10, 'tools', Number(tool.frame.name));
+        this.toolsCollected += 1;
+    }
+
+    collideWithAlien() {
+        if (this.time.now > this.lifeTimer) {
+            this.lifeCounter -= 1;
+            this.playSound(this.media.collideWithAlienSound);
+            this.showLife(this.lifeCounter);
+            this.lifeTimer = this.time.now + 1000;
+            this.checkLifeCounter();
+        }
+    }
+
+    /* astronaut touches the rocket - level is finished if all tools have been collected */
+    hitFinish() {
+        if (this.toolsCollected !== 3 || this.rocketLaunched) {
+            return;
+        }
+        this.rocketLaunched = true;
+        this.astronaut.disableBody(true, true);
+        this.timer?.remove(false);
+        this.playSound(this.media.completeLevelSound);
+
+        const rocketBody = this.rocket.body as Phaser.Physics.Arcade.Body;
+        rocketBody.immovable = false;
+        rocketBody.velocity.y = -150;
+        this.rocket.setFrame(1);
+
+        this.score += 25;
+        this.scoreText.setText(String(this.score));
+
+        if (this.astronaut.collected === amountElements[`level${this.levelNumber}`] && this.lifeCounter < 3) {
+            this.lifeCounter += 1;
+            this.showLife(this.lifeCounter);
+        }
+
+        this.timer2 = this.time.delayedCall(3500, this.playVideo, [], this);
+    }
+
+    /* play the cutscene between levels, or go to the bonus level after the last one */
+    playVideo() {
+        this.media.backgroundMusic.stop();
+        this.closePauseMenu();
+        this.pauseMenuActive = false;
+
+        if (this.levelNumber < this.finalLevel) {
+            this.videoOn = true;
+            const key = `${charNames[this.activeAstronaut]}animation${this.levelNumber}`;
+            this.cutScene = playCutscene(this, key, !this.playerConfig.sound.soundOn, () => this.endLevel());
+        } else {
+            /* award points for remaining lives */
+            this.score += 50 * this.lifeCounter;
+            this.scene.start('bonus', {
+                playerConfig: this.playerConfig,
+                media: this.media,
+                activeAstronaut: this.activeAstronaut,
+                score: this.score
+            });
+        }
+    }
+
+    /* go to the next level */
+    endLevel() {
+        if (this.levelEnding) return;
+        this.levelEnding = true;
+        this.videoOn = false;
+        this.cutScene?.stop();
+        this.levelNumber += 1;
+        this.loadLevel('next');
+    }
+
+    showLife(lifeCounter: number) {
+        if (!this.life) {
+            this.life = this.add.sprite(375.5, 6, 'lifeCounter').setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH_HUD);
+        }
+        const visible = lifeCounter >= 0 && lifeCounter <= 3;
+        this.life.setVisible(visible);
+        if (visible) {
+            this.life.setFrame(3 - lifeCounter);
+        }
+    }
+
+    /* ---------- pause menu ---------- */
+
+    openPauseMenu() {
+        this.isPaused = true;
+        this.pauseMenuActive = false;
+        this.physics.pause();
+        this.time.paused = true;
+        this.astronaut.anims.play(`char${this.activeAstronaut}-stop`, true);
+        for (const enemy of this.alienGroup.getChildren() as Alien[]) {
+            enemy.anims.play('alien-stop');
+        }
+
+        /* children are positioned relative to the center of the menu */
+        const menu = this.add.container(400, 300).setDepth(DEPTH_PAUSE_MENU);
+        menu.add(this.add.image(0, 0, 'pauseBackground'));
+
+        this.musicControl = new Button(this, 75, -165, this.playerConfig.sound.musicOn ? 1 : 0, () => this.changeMusicOnPauseMenu(), 'controlSound');
+        this.soundControl = new Button(this, -20, -70, this.playerConfig.sound.soundOn ? 1 : 0, () => this.changeSoundOnPauseMenu(), 'controlSound');
+        menu.add([
+            this.musicControl.getButton(),
+            this.soundControl.getButton(),
+            this.createMenuButton(-300, 180, 'restartButton', () => this.restart()),
+            this.createMenuButton(-50, 180, 'continueButton', () => this.continueGame()),
+            this.createMenuButton(210, 185, 'quitButton', () => this.quitGame())
+        ]);
+        /*
+         * Input hit tests use each child's own scroll factor, so it has to be set on the children too.
+         * Not via setScrollFactor(0, 0, true): Phaser's SetAll skips children whose scrollFactor is still the prototype default.
+         */
+        menu.setScrollFactor(0);
+        for (const child of menu.list as Phaser.GameObjects.Image[]) {
+            child.setScrollFactor(0);
+        }
+
+        this.pauseMenu = menu;
+    }
+
+    createMenuButton(x: number, y: number, key: string, cb: () => void): Phaser.GameObjects.Image {
+        const button = this.add.image(x, y, key, 0).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+        button.on('pointerover', () => button.setFrame(1));
+        button.on('pointerout', () => button.setFrame(0));
+        button.on('pointerdown', cb);
+        return button;
+    }
+
+    closePauseMenu() {
+        if (!this.pauseMenu) return;
+        this.pauseMenu.destroy();
+        this.pauseMenu = undefined;
+        this.physics.resume();
+        this.time.paused = false;
+        this.isPaused = false;
+    }
+
+    continueGame() {
+        this.closePauseMenu();
+        this.pauseMenuActive = true;
+    }
+
+    restart() {
+        this.lifeCounter = 3;
+        this.loadLevel('restart');
+    }
+
+    quitGame() {
+        this.scene.start('intro', { playerConfig: this.playerConfig, media: this.media });
+    }
+
+    changeMusicOnPauseMenu() {
+        this.playSound(this.media.buttonSound, { volume: 0.2 });
+        const music = this.media.backgroundMusic;
+        this.playerConfig.sound.musicOn = !this.playerConfig.sound.musicOn;
+        if (!this.playerConfig.sound.musicOn) {
+            music.pause();
+        } else if (music.isPaused) {
+            music.resume();
+        } else {
+            music.play({ loop: true });
+        }
+        this.musicControl.setCurrentFrame(this.playerConfig.sound.musicOn ? 1 : 0);
+    }
+
+    changeSoundOnPauseMenu() {
+        this.playerConfig.sound.soundOn = !this.playerConfig.sound.soundOn;
+        this.playSound(this.media.buttonSound, { volume: 0.2 });
+        this.soundControl.setCurrentFrame(this.playerConfig.sound.soundOn ? 1 : 0);
+    }
+
+    /* ---------- game loop ---------- */
+
+    onSpace() {
+        if (this.pauseMenuActive) {
+            this.openPauseMenu();
+        } else if (this.videoOn) {
+            this.endLevel();
+        }
+    }
+
+    update(_time: number, delta: number) {
+        if (this.isPaused || this.levelEnding) {
+            return;
+        }
+
+        /* scale per-frame movement so it behaves like the original at any refresh rate */
+        const step = delta / FRAME_MS;
+
+        if (this.astronaut.active) {
+            this.moveAstronaut(step);
+        }
+        this.moveAliens(step);
+
+        /* astronaut fell into a pit */
+        const astronautBody = this.astronaut.body as Phaser.Physics.Arcade.Body;
+        if (astronautBody.y > 600 && !this.fallen) {
+            this.fallen = true;
+            this.lifeCounter -= 1;
+            this.playSound(this.media.loseLifeSound);
+            this.showLife(this.lifeCounter);
+            if (!this.checkLifeCounter()) {
+                this.loadLevel('restart');
             }
+        }
+    }
+
+    moveAstronaut(step: number) {
+        const body = this.astronaut.body as Phaser.Physics.Arcade.Body;
+        const charKey = `char${this.activeAstronaut}`;
+
+        if (this.cursors.left.isDown) {
+            /* astronaut going left, backgrounds moving right */
+            body.velocity.x = -175;
+            this.astronaut.setFlipX(true);
+            if (body.onFloor()) {
+                this.astronaut.anims.play(`${charKey}-walk`, true);
+            }
+            if (body.x > 50) {
+                this.background2.x += 0.25 * step;
+                this.background1.x += 0.3 * step;
+            }
+        } else if (this.cursors.right.isDown) {
+            /* astronaut going right, backgrounds moving left */
+            body.velocity.x = 175;
+            this.astronaut.setFlipX(false);
+            if (body.onFloor()) {
+                this.astronaut.anims.play(`${charKey}-walk`, true);
+            }
+            if (body.x < (this.levelNumber === 1 ? 2200 : 4600)) {
+                this.background2.x -= 0.25 * step;
+                this.background1.x -= 0.3 * step;
+            }
+        } else {
+            body.velocity.x = 0;
+            /* only on the ground, so the jump animation is not interrupted */
+            if (body.onFloor()) {
+                this.astronaut.anims.play(`${charKey}-stop`, true);
+            }
+        }
+
+        if (this.cursors.up.isDown) {
+            this.astronaut.anims.play(`${charKey}-jump`, true);
+            if (body.onFloor()) {
+                body.velocity.y = -700;
+            }
+        }
+    }
+
+    /*
+     * Aliens walk back and forth. If the astronaut is within their walking distance but
+     * behind them, they turn around after a short delay.
+     */
+    moveAliens(step: number) {
+        const astronautX = (this.astronaut.body as Phaser.Physics.Arcade.Body).x;
+
+        for (const enemy of this.alienGroup.getChildren() as Alien[]) {
+            const enemyBody = enemy.body as Phaser.Physics.Arcade.Body;
+            enemy.anims.play('alien-walk', true);
+
+            enemy.pathCounter += step;
+
+            /* enemy is at its turning point */
+            if (enemy.pathCounter >= enemy.distance) {
+                enemy.pathCounter = 0;
+                enemy.turnAround();
+            }
+
+            if (enemy.facingRight &&
+                astronautX > enemyBody.x - enemy.pathCounter &&
+                astronautX < enemyBody.x) {
+                /* facing right, astronaut is behind on the left */
+                if (!enemy.timerLSet) {
+                    enemy.turnLTimer = this.time.now + 100;
+                    enemy.timerLSet = true;
+                }
+                if (this.time.now > enemy.turnLTimer) {
+                    enemy.turnAround();
+                    enemy.pathCounter = enemy.distance - enemy.pathCounter;
+                    enemy.timerLSet = false;
+                }
+            } else if (!enemy.facingRight &&
+                astronautX < enemyBody.x + enemy.pathCounter &&
+                astronautX > enemyBody.x) {
+                /* facing left, astronaut is behind on the right */
+                if (!enemy.timerRSet) {
+                    enemy.turnRTimer = this.time.now + 100;
+                    enemy.timerRSet = true;
+                }
+                if (this.time.now > enemy.turnRTimer) {
+                    enemy.turnAround();
+                    enemy.pathCounter = enemy.distance - enemy.pathCounter;
+                    enemy.timerRSet = false;
+                }
+            }
+
+            /* set every frame - a tile collision would otherwise leave the alien standing still */
+            enemyBody.velocity.x = enemy.facingRight ? ALIEN_SPEED : -ALIEN_SPEED;
         }
     }
 }

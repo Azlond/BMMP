@@ -1,33 +1,33 @@
-export default class GameOver extends Phaser.State {
-    playerConfig: PlayerConfig;
+import * as Phaser from 'phaser';
 
+export default class GameOver extends Phaser.Scene {
+    playerConfig: PlayerConfig;
     media: Media;
 
-    introFinished: boolean;
-
-    create() {
-        const background = this.game.add.image(0, 0, 'gameOver');
-
-        const restartButton: Phaser.Button = this.game.add.button(345.5, 500, 'restartButton', this.restartGame, this, 1, 0);
-        background.addChild(restartButton);
+    constructor() {
+        super({ key: 'gameOver' });
     }
 
-    /**
-     * @description Implementation of init is required to receive state objects
-     * @param {PlayerConfig} playerConfig
-     * @param {Media} media
-     * @memberof Loading
-     */
-    init(playerConfig: PlayerConfig, media: Media) {
-        this.playerConfig = playerConfig;
-        this.media = media;
+    init(data: { playerConfig: PlayerConfig; media: Media }) {
+        this.playerConfig = data.playerConfig;
+        this.media = data.media;
+    }
+
+    create() {
+        this.add.image(0, 0, 'gameOver').setOrigin(0, 0);
+
+        const restartButton = this.add.image(345.5, 500, 'restartButton', 0)
+            .setOrigin(0, 0)
+            .setInteractive({ useHandCursor: true });
+        restartButton.on('pointerover', () => restartButton.setFrame(1));
+        restartButton.on('pointerout', () => restartButton.setFrame(0));
+        restartButton.on('pointerdown', () => this.restartGame());
     }
 
     restartGame() {
-        this.game.state.start('menu', true, false, this.playerConfig, this.media);
-        this.introFinished = false;
         if (this.playerConfig.sound.musicOn) {
-            this.media.backgroundMusic.play();
+            this.media.backgroundMusic.play({ loop: true });
         }
+        this.scene.start('menu', { playerConfig: this.playerConfig, media: this.media });
     }
 }

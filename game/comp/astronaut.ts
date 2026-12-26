@@ -1,18 +1,21 @@
-export class Astronaut extends Phaser.Sprite {
+import * as Phaser from 'phaser';
+
+export class Astronaut extends Phaser.Physics.Arcade.Sprite {
     collected: number;
 
     constructor(
-        game: Phaser.Game,
+        scene: Phaser.Scene,
         x: number,
         y: number,
         activeAstronaut: string
     ) {
-        super(game, x, y, activeAstronaut);
+        super(scene, x, y, activeAstronaut);
+        scene.add.existing(this);
+        scene.physics.add.existing(this);
 
-        game.physics.arcade.enableBody(this);
-
-        this.body.gravity.y = 1000;
-        this.body.maxVelocity.y = 500;
+        const body = this.body as Phaser.Physics.Arcade.Body;
+        body.setGravityY(1000); // added to world gravity (300), like in the Phaser CE version
+        body.maxVelocity.y = 500;
 
         this.collected = 0;
     }

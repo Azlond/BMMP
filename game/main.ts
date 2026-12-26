@@ -1,3 +1,4 @@
+import * as Phaser from 'phaser';
 import config from './gameConfig';
 import Loading from './state/Loading';
 import Intro from './state/Intro';
@@ -7,30 +8,24 @@ import GameOver from './state/GameOver';
 import Bonus from './state/Bonus';
 import Win from './state/Win';
 
-class Game extends Phaser.Game {
-    constructor() {
-        super(config.width, config.height, Phaser.AUTO, 'game');
+const game = new Phaser.Game({
+    width: config.width,
+    height: config.height,
+    type: Phaser.AUTO,
+    parent: 'game',
+    physics: {
+        default: 'arcade',
+        arcade: {
+            gravity: { x: 0, y: 300 },
+            debug: false
+        }
+    },
+    scene: [Loading, Intro, Menu, Play, GameOver, Bonus, Win],
+});
 
-        const playerConfig: PlayerConfig = {
-            name: '',
-            sound: {
-                musicOn: true,
-                soundOn: true
-            }
-        };
-        this.state.add('loading', Loading, false);
-        this.state.add('intro', Intro, false);
-        this.state.add('menu', Menu, false);
-        this.state.add('play', Play, false);
-        this.state.add('gameOver', GameOver, false);
-        this.state.add('bonus', Bonus, false);
-        this.state.add('win', Win, false);
-        this.state.start('loading', false, false, playerConfig);
-    }
-}
 declare global {
     interface Window {
-        game: Game;
+        game: Phaser.Game;
     }
 }
-window.game = new Game();
+window.game = game;

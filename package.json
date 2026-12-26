@@ -13,12 +13,11 @@
     },
     "homepage": "https://github.com/Azlond/BMMP#readme",
     "devDependencies": {
-        "@types/node": "^25.6.0",
-        "oxfmt": "^0.44.0",
-        "oxlint": "^1.59.0",
-        "typescript": "^6.0.2",
-        "vite": "^8.0.8",
-        "vite-plugin-static-copy": "^3.0.0"
+        "@types/node": "^26.6.12",
+        "oxfmt": "^0.84.0",
+        "oxlint": "^1.99.0",
+        "typescript": "^7.1.2",
+        "vite": "^8.4.6"
     },
     "scripts": {
         "dev": "vite",
@@ -28,6 +27,6 @@
         "format": "oxfmt ."
     },
     "dependencies": {
-        "phaser-ce": "^2.15.0"
+        "phaser": "^4.3.0"
     }
 }

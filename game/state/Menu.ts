@@ -1,133 +1,108 @@
+import * as Phaser from 'phaser';
 import { PlayerNames } from './constants';
 
-export default class Menu extends Phaser.State {
+export default class Menu extends Phaser.Scene {
     playerConfig: PlayerConfig;
-
     media: Media;
 
-    /**
-     * @description Background of the menu screen
-     */
-    background: Phaser.Sprite;
+    backgroundImage: Phaser.GameObjects.Image;
+    playerButtons: Phaser.GameObjects.Image[];
+    menuButtons: Phaser.GameObjects.Image[];
+    playerNameInputField: Phaser.GameObjects.Text;
 
-    /**
-     * @description Array containing the player selection buttons
-     */
-    playerButtons: Phaser.Button[];
+    musicControl: Phaser.GameObjects.Image;
+    soundControl: Phaser.GameObjects.Image;
 
-    /**
-     * @description Array containing menu buttons
-     */
-    menuButtons: Phaser.Button[];
-
-    /**
-     * @description Input field for the player name
-     */
-    playerNameInputField: Phaser.Text;
-
-    mControlX: number;
-
-    mControlY: number;
-
-    sControlX: number;
-
-    sControlY: number;
-
-    musicControl: Phaser.Button;
-
-    soundControl: Phaser.Button;
-
-    popup: Phaser.Sprite;
+    popupImage: Phaser.GameObjects.Image;
+    closeButton: Phaser.GameObjects.Image;
+    resetButton: Phaser.GameObjects.Image;
+    highScoreGroup: Phaser.GameObjects.Group;
 
     activeAstronaut: number;
-
-    highScoreGroup: Phaser.Group;
-
     introFinished: boolean;
 
-    missionVideo: Phaser.Video;
+    missionVideo: Phaser.GameObjects.Video;
+    introVideo: Phaser.GameObjects.Video;
 
-    playerButtonsSetup: { x: number; y: number; name: string }[];
-
-    closeButton: Phaser.Button;
-
-    resetButton: Phaser.Button;
-
-    introVideo: Phaser.Video;
+    private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
+    private keyupHandler: (() => void) | null = null;
 
     constructor() {
-        super();
-        this.mControlX = -66;
-        this.mControlY = -130;
-        this.sControlX = -156;
-        this.sControlY = -45;
+        super({ key: 'menu' });
+    }
 
-        this.playerButtonsSetup = [
-            { x: -306, y: -130, name: PlayerNames.JENNIFER },
-            { x: -153, y: -130, name: PlayerNames.PATRICK },
-            { x: 0, y: -130, name: PlayerNames.CARLA },
-            { x: 153, y: -130, name: PlayerNames.HECTOR }
-        ];
+    init(data: { playerConfig: PlayerConfig; media: Media }) {
+        this.playerConfig = data.playerConfig;
+        this.media = data.media;
+    }
+
+    create() {
+        if (this.playerConfig.sound.musicOn) {
+            this.media.backgroundMusic.play({ loop: true });
+        }
+
+        this.backgroundImage = this.add.image(400, 300, 'optionBackground');
+
+        this.introFinished = false;
+        this.keyupHandler = null;
+
+        this.addPlayerButtons();
+        this.addMenuButtons();
+        /* keep the astronaut selected when coming back from a previous game */
+        if (this.activeAstronaut !== undefined) {
+            this.playerButtons[this.activeAstronaut].setFrame(1);
+        }
+
+        this.playerNameInputField = this.add.text(375, 137, this.playerConfig.name, {
+            fontFamily: 'Raleway',
+            fontSize: '27px',
+            color: '#ffffff'
+        });
+
+        this.keydownHandler = (event: KeyboardEvent) => {
+            const playerName = this.playerNameInputField.text;
+            if (event.key === 'Backspace') {
+                event.preventDefault();
+                this.playerNameInputField.setText(playerName.slice(0, -1));
+            } else if (/^[a-z]$/i.test(event.key) && playerName.length < 13) {
+                this.playerNameInputField.setText(playerName + event.key.toUpperCase());
+            }
+        };
+        this.input.keyboard!.on('keydown', this.keydownHandler);
     }
 
     addPlayerButtons() {
-        this.playerButtons = this.playerButtonsSetup.map(
-            (loc, i) => this.game.add.button(
-                loc.x,
-                loc.y,
-                loc.name,
-                () => this.highlightButton(i),
-                this,
-                1,
-                0
-            )
-        );
-        this.playerButtons.forEach((pb) => {
-            this.background.addChild(pb);
-        });
+        const imageWidth  = 153;
+        const marginLeft = 93.5 + imageWidth / 2;
+        const paddingBetween = 1;
+        this.playerButtons = Object.values(PlayerNames).map((name, index) => this.add.image(
+            marginLeft + index * imageWidth * paddingBetween,
+            309,
+            name,
+        ).setFrame(0)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerdown', () => this.highlightButton(index)));
     }
 
     addMenuButtons() {
-        const menuButtonsSetup = [
-            {
-                x: -36,
-                y: 193,
-                name: 'startButton',
-                callback: () => this.startIntro()
-            },
-            {
-                x: 280,
-                y: 188,
-                name: 'soundButton',
-                callback: () => this.soundOption()
-            },
-            {
-                x: -316,
-                y: 188,
-                name: 'scoreButton',
-                callback: () => this.scoreOption()
-            }
-        ];
-
-        this.menuButtons = menuButtonsSetup.map((loc) => this.game.add.button(
-            loc.x,
-            loc.y,
-            loc.name,
-            loc.callback,
-            this,
-            1,
-            0
-        ));
-        this.menuButtons.forEach((mb) => {
-            this.background.addChild(mb);
-        });
+        this.menuButtons = [
+            { x: 414, y: 511, name: 'startButton',  cb: () => this.startIntro() },
+            { x: 701, y: 511, name: 'soundButton',  cb: () => this.soundOption() },
+            { x: 106,  y: 511, name: 'scoreButton',  cb: () => this.scoreOption() }
+        ].map(loc => this.add.image(loc.x, loc.y, loc.name)
+            .setFrame(0)
+            .setInteractive({ useHandCursor: true })
+            .on('pointerover', function(this: Phaser.GameObjects.Image) { this.setFrame(1)})
+            .on('pointerout', function(this: Phaser.GameObjects.Image) { this.setFrame(0) })
+            .on('pointerdown', loc.cb));
     }
 
     changeMusic() {
         if (this.playerConfig.sound.soundOn) {
-            this.media.buttonSound.play('', 0, 0.2);
+            this.media.buttonSound.play({ volume: 0.2 });
         }
-        this.musicControl.setFrames(+(!this.musicControl.frame), +(!this.musicControl.frame));
+        const next = this.musicControl.getData('frame') === 0 ? 1 : 0;
+        this.musicControl.setFrame(next).setData('frame', next);
         if (this.playerConfig.sound.musicOn) {
             this.media.backgroundMusic.pause();
         } else {
@@ -137,104 +112,65 @@ export default class Menu extends Phaser.State {
     }
 
     changeSound() {
-        this.soundControl.setFrames(+(!this.soundControl.frame), +(!this.soundControl.frame));
+        const next = this.soundControl.getData('frame') === 0 ? 1 : 0;
+        this.soundControl.setFrame(next).setData('frame', next);
         this.playerConfig.sound.soundOn = !this.playerConfig.sound.soundOn;
         if (this.playerConfig.sound.soundOn) {
-            this.media.buttonSound.play('', 0, 0.2);
+            this.media.buttonSound.play({ volume: 0.2 });
         }
     }
 
     closeWindow() {
-        this.popup.destroy();
-
-        this.menuButtons.forEach((b) => {
-            this.background.addChild(b);
-        });
-
-        this.playerButtons.forEach((b) => {
-            this.background.addChild(b);
-        });
-
+        this.popupImage?.destroy();
+        this.musicControl?.destroy();
+        this.soundControl?.destroy();
+        this.closeButton?.destroy();
+        this.resetButton?.destroy();
         if (this.highScoreGroup) {
-            this.highScoreGroup.destroy();
+            this.highScoreGroup.destroy(true);
         }
+        this.playerButtons.forEach(b => b.setVisible(true));
+        this.menuButtons.forEach(b => b.setVisible(true));
     }
 
-    create() {
-        if (this.playerConfig.sound.musicOn) {
-            this.media.backgroundMusic.loopFull();
-        }
-
-        this.background = this.game.add.sprite(400, 300, 'optionBackground');
-        this.background.alpha = 1.0;
-        this.background.anchor.set(0.5);
-
-        this.addPlayerButtons();
-        this.addMenuButtons();
-
-        this.playerNameInputField = this.game.add.text(
-            375,
-            137,
-            this.playerConfig.name,
-            {
-                font: '27px Raleway',
-                fill: '#ffffff'
-            }
-        );
-
-        /* only allow letters (up to 13 chars) and backspace */
-        this.game.input.keyboard.onDownCallback = (event: KeyboardEvent) => {
-            const playerName = this.playerNameInputField.text;
-            if (event.key === 'Backspace') {
-                event.preventDefault();
-                this.playerNameInputField.text = playerName.slice(0, -1);
-            } else if (/^[a-z]$/i.test(event.key) && playerName.length < 13) {
-                this.playerNameInputField.text += event.key.toUpperCase();
-            }
-        };
-    }
-
-    createPopUp(spriteName: string): Phaser.Sprite {
-        const popup = this.game.add.sprite(400, 300, spriteName);
-        popup.alpha = 1.0;
-        popup.anchor.set(0.5);
-        this.playerButtons.forEach((b) => {
-            this.background.removeChild(b);
-        });
-        this.menuButtons.forEach((b) => {
-            this.background.removeChild(b);
-        });
-        return popup;
+    createPopUp(spriteName: string): Phaser.GameObjects.Image {
+        this.playerButtons.forEach(b => b.setVisible(false));
+        this.menuButtons.forEach(b => b.setVisible(false));
+        this.popupImage = this.add.image(400, 300, spriteName);
+        return this.popupImage;
     }
 
     handleComplete() {
         if (!this.introFinished) {
-            this.game.input.keyboard.removeCallbacks();
+            if (this.keydownHandler) {
+                this.input.keyboard!.off('keydown', this.keydownHandler);
+                this.keydownHandler = null;
+            }
+            this.removeKeyupHandler();
             this.playerConfig.name = this.playerNameInputField.text;
-            this.game.state.start(
-                'play',
-                true,
-                false,
-                this.playerConfig,
-                this.media,
-                this.activeAstronaut
-            );
             this.introFinished = true;
-            this.missionVideo.stop();
+            this.missionVideo?.stop();
+            this.scene.start('play', {
+                playerConfig: this.playerConfig,
+                media: this.media,
+                activeAstronaut: this.activeAstronaut
+            });
+        }
+    }
+
+    removeKeyupHandler() {
+        if (this.keyupHandler) {
+            this.input.keyboard!.off('keyup', this.keyupHandler);
+            this.keyupHandler = null;
         }
     }
 
     highlightButton(player: number) {
         if (this.activeAstronaut !== undefined) {
-            this.playerButtons[this.activeAstronaut].setFrames(1, 0);
+            this.playerButtons[this.activeAstronaut].setFrame(0);
         }
-        this.playerButtons[player].setFrames(1, 1);
+        this.playerButtons[player].setFrame(1);
         this.activeAstronaut = player;
-    }
-
-    init(playerConfig: PlayerConfig, media: Media) {
-        this.playerConfig = playerConfig;
-        this.media = media;
     }
 
     readLocal(): Array<[string, number]> | null {
@@ -249,136 +185,102 @@ export default class Menu extends Phaser.State {
     }
 
     scoreOption() {
-        this.popup = this.createPopUp('scoreBackground');
+        this.createPopUp('scoreBackground');
+        this.closeButton = this.add.image(113, 502, 'closeButton')
+            .setFrame(0).setInteractive({ useHandCursor: true });
+        this.closeButton.on('pointerover', () => this.closeButton.setFrame(1));
+        this.closeButton.on('pointerout', () => this.closeButton.setFrame(0));
+        this.closeButton.on('pointerdown', () => this.closeWindow());
 
-        this.closeButton = this.game.add.button(
-            -316,
-            188,
-            'closeButton',
-            this.closeWindow,
-            this,
-            1,
-            0
-        );
-        this.popup.addChild(this.closeButton);
-
-        this.resetButton = this.game.add.button(
-            260,
-            188,
-            'resetButton',
-            this.resetScore,
-            this,
-            1,
-            0
-        );
-        this.popup.addChild(this.resetButton);
+        this.resetButton = this.add.image(692, 502, 'resetButton')
+            .setFrame(0).setInteractive({ useHandCursor: true });
+        this.resetButton.on('pointerover', () => this.resetButton.setFrame(1));
+        this.resetButton.on('pointerout', () => this.resetButton.setFrame(0));
+        this.resetButton.on('pointerdown', () => this.resetScore());
 
         const rawList = this.readLocal();
-
         if (rawList !== null) {
             const highScoreList = this.sortHighScore(rawList);
-
+            this.highScoreGroup = this.add.group();
             let firstPlace = 125;
-
-            this.highScoreGroup = this.game.add.group();
-
             for (let i = 0; i < highScoreList.length && i < 10; i++) {
-                const p = this.game.add.text(190, firstPlace, `${i + 1}. `, {
-                    font: '30px Raleway',
-                    fill: '#ffffff'
-                });
-
-                const n = this.game.add.text(250, firstPlace, highScoreList[i][0], {
-                    font: '30px Raleway',
-                    fill: '#ffffff'
-                });
-
-                const s = this.game.add.text(550, firstPlace, String(highScoreList[i][1]), {
-                    font: '30px Raleway',
-                    fill: '#ffffff'
-                });
-
+                const p = this.add.text(190, firstPlace, `${i + 1}. `, { fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff' });
+                const n = this.add.text(250, firstPlace, highScoreList[i][0], { fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff' });
+                const s = this.add.text(550, firstPlace, String(highScoreList[i][1]), { fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff' });
+                this.highScoreGroup.add(p);
                 this.highScoreGroup.add(n);
                 this.highScoreGroup.add(s);
-                this.highScoreGroup.add(p);
                 firstPlace += 35;
             }
         }
     }
 
-    sortHighScore(highScoreList: Array<[string, number]>): Array<[string, number]> {
-        return highScoreList.sort(([, a], [, b]) => b - a);
+    sortHighScore(list: Array<[string, number]>): Array<[string, number]> {
+        return list.sort(([, a], [, b]) => b - a);
     }
 
     soundOption() {
-        this.popup = this.createPopUp('soundBackground');
+        this.createPopUp('soundBackground');
 
-        this.musicControl = this.game.add.button(
-            this.mControlX,
-            this.mControlY,
-            'controlSound',
-            this.changeMusic,
-            this,
-            this.playerConfig.sound.musicOn ? 1 : 0,
-            this.playerConfig.sound.musicOn ? 1 : 0
-        );
-        this.popup.addChild(this.musicControl);
+        const musicFrame = this.playerConfig.sound.musicOn ? 1 : 0;
+        this.musicControl = this.add.image(377, 225, 'controlSound')
+            .setFrame(musicFrame).setData('frame', musicFrame)
+            .setInteractive({ useHandCursor: true });
+        this.musicControl.on('pointerdown', () => this.changeMusic());
 
-        this.soundControl = this.game.add.button(
-            this.sControlX,
-            this.sControlY,
-            'controlSound',
-            this.changeSound,
-            this,
-            this.playerConfig.sound.soundOn ? 1 : 0,
-            this.playerConfig.sound.soundOn ? 1 : 0
-        );
-        this.popup.addChild(this.soundControl);
+        const soundFrame = this.playerConfig.sound.soundOn ? 1 : 0;
+        this.soundControl = this.add.image(287, 310, 'controlSound')
+            .setFrame(soundFrame).setData('frame', soundFrame)
+            .setInteractive({ useHandCursor: true });
+        this.soundControl.on('pointerdown', () => this.changeSound());
 
-        this.closeButton = this.game.add.button(
-            -36,
-            188,
-            'closeButton',
-            this.closeWindow,
-            this,
-            1,
-            0
-        );
-        this.popup.addChild(this.closeButton);
+        this.closeButton = this.add.image(390, 500, 'closeButton')
+            .setFrame(0).setInteractive({ useHandCursor: true });
+        this.closeButton.on('pointerover', () => this.closeButton.setFrame(1));
+        this.closeButton.on('pointerout', () => this.closeButton.setFrame(0));
+        this.closeButton.on('pointerdown', () => this.closeWindow());
     }
 
     startGame() {
-        this.introVideo.stop();
-        this.missionVideo = this.game.add.video('mission', './assets/videos/Mission.mkv');
+        /* the intro may end by itself or by a key press - only start the mission video once */
+        if (this.missionVideo?.active) return;
+        this.removeKeyupHandler();
+
+        this.introVideo?.stop();
+        this.introVideo?.destroy();
+
+        this.missionVideo = this.add.video(400, 309, 'mission');
+        this.missionVideo.setScale(0.5, 0.5);
         if (!this.playerConfig.sound.soundOn) {
-            this.missionVideo.mute = true;
+            this.missionVideo.setMute(true);
         }
-        this.missionVideo.play(true);
+        this.missionVideo.play(false);
         this.introFinished = false;
-        this.missionVideo.loop = false;
-        this.missionVideo.onComplete.add(() => this.handleComplete());
-        this.missionVideo.addToWorld(400, 300, 0.5, 0.5);
-        this.game.input.keyboard.onUpCallback = () => {
-            this.handleComplete();
-        };
+        this.missionVideo.on('complete', () => this.handleComplete());
+
+        this.keyupHandler = () => this.handleComplete();
+        this.input.keyboard!.on('keyup', this.keyupHandler);
     }
 
     startIntro() {
         const str = this.playerNameInputField.text;
-
         if (str.length > 0 && this.activeAstronaut !== undefined) {
-            this.background.destroy();
-            this.introVideo = this.game.add.video('intro', './assets/videos/Intro.mkv');
+            this.backgroundImage.destroy();
+            this.playerButtons.forEach(b => b.destroy());
+            this.menuButtons.forEach(b => b.destroy());
+            this.playerNameInputField.destroy();
+
+            this.introVideo = this.add.video(400, 309, 'intro');
+            this.introVideo.setScale(0.5, 0.5)
             if (!this.playerConfig.sound.soundOn) {
-                this.introVideo.mute = true;
+                this.introVideo.setMute(true);
             }
-            this.introVideo.play(true);
-            this.introVideo.loop = false;
-            this.introVideo.onComplete.add(() => this.startGame());
-            this.introVideo.addToWorld(400, 300, 0.5, 0.5);
-            this.game.input.keyboard.onUpCallback = () => {
-                this.startGame();
-            };
+            this.introVideo.play(false);
+            this.introVideo.on('complete', () => this.startGame());
+
+            this.keyupHandler = () => this.startGame();
+            this.input.keyboard!.on('keyup', this.keyupHandler);
+
             if (this.playerConfig.sound.musicOn) {
                 this.media.backgroundMusic.stop();
             }

@@ -1,35 +1,40 @@
-export class Alien extends Phaser.Sprite {
-    /**
-     * @description max distance the alien is allowed to walk
-     * @type {number}
-     * @memberof Alien
-     */
+import * as Phaser from 'phaser';
+
+export const ALIEN_SPEED = 50;
+
+/**
+ * Patrolling alien. Walks back and forth over `distance` (measured in 60fps frames, as in the original game).
+ * Facing is expressed via flipX: Phaser 4 arcade bodies get displaced when a sprite is mirrored with a negative scale.
+ */
+export class Alien extends Phaser.Physics.Arcade.Sprite {
     distance: number;
-
     turnLTimer: number;
-
     timerLSet: boolean;
-
     turnRTimer: number;
-
     timerRSet: boolean;
-
     pathCounter: number;
 
-    constructor(game: Phaser.Game, x: number, y: number, distance: number) {
-        super(game, x, y, 'alien');
+    constructor(scene: Phaser.Scene, x: number, y: number, distance: number) {
+        super(scene, x, y, 'alien');
+        scene.add.existing(this);
+        scene.physics.add.existing(this);
+
         this.distance = distance;
         this.turnLTimer = 0;
         this.timerLSet = false;
         this.turnRTimer = 0;
         this.timerRSet = false;
-
         this.pathCounter = 0;
 
-        game.physics.arcade.enableBody(this);
+        (this.body as Phaser.Physics.Arcade.Body).velocity.x = ALIEN_SPEED;
+    }
 
-        this.body.collideWorldBounds = false;
-        this.body.velocity.x = 50;
+    get facingRight(): boolean {
+        return !this.flipX;
+    }
+
+    turnAround(): void {
+        this.toggleFlipX();
     }
 }
 

@@ -1,25 +1,24 @@
-export default class Intro extends Phaser.State {
-    playerConfig: PlayerConfig;
+import * as Phaser from 'phaser';
 
+export default class Intro extends Phaser.Scene {
+    playerConfig: PlayerConfig;
     media: Media;
 
+    constructor() {
+        super({ key: 'intro' });
+    }
+
+    init(data: { playerConfig: PlayerConfig; media: Media }) {
+        this.playerConfig = data.playerConfig;
+        this.media = data.media;
+    }
+
     create() {
-        const startBackground = this.game.add.sprite(0, 0, 'startBackground');
-        startBackground.inputEnabled = true;
-        startBackground.input.priorityID = 1;
-        startBackground.input.useHandCursor = true;
-        startBackground.events.onInputDown.addOnce(() => {
+        const startBackground = this.add.image(0, 0, 'startBackground').setOrigin(0, 0.0);
+        startBackground.setInteractive({ useHandCursor: true });
+        startBackground.once('pointerdown', () => {
             startBackground.destroy();
-            this.startMenu();
+            this.scene.start('menu', { playerConfig: this.playerConfig, media: this.media });
         });
-    }
-
-    init(playerConfig: PlayerConfig, media: Media) {
-        this.playerConfig = playerConfig;
-        this.media = media;
-    }
-
-    startMenu() {
-        this.game.state.start('menu', false, false, this.playerConfig, this.media);
     }
 }

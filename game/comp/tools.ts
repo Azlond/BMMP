@@ -1,7 +1,13 @@
-export class Tools extends Phaser.Sprite {
-    constructor(game: Phaser.Game, x: number, y: number, frame: number) {
-        super(game, x, y, 'tools', frame);
-        game.physics.arcade.enableBody(this);
+import * as Phaser from 'phaser';
+
+/** A collectible tool lying somewhere in the level. Top-left origin, no gravity. */
+export class Tools extends Phaser.Physics.Arcade.Sprite {
+    constructor(scene: Phaser.Scene, x: number, y: number, frame: number) {
+        super(scene, x, y, 'tools', frame);
+        this.setOrigin(0, 0);
+        scene.add.existing(this);
+        scene.physics.add.existing(this);
+        (this.body as Phaser.Physics.Arcade.Body).allowGravity = false;
     }
 }
 export const toolLocations: Record<string, number> = {

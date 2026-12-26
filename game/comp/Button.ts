@@ -1,21 +1,33 @@
+import * as Phaser from 'phaser';
+
+/** Image button with a top-left origin (like Phaser CE buttons). */
 export class Button {
-    button: Phaser.Button;
+    private image: Phaser.GameObjects.Image;
 
     constructor(
-        game: Phaser.Game,
+        scene: Phaser.Scene,
         x: number,
         y: number,
-        frame: string | number,
+        frame: number,
         cb: () => void,
         keyName: string
     ) {
-        this.button = game.add.button(x, y, keyName, cb, frame);
-        this.button.inputEnabled = true;
-        this.button.input.priorityID = 1;
-        this.button.input.useHandCursor = true;
+        this.image = scene.add.image(x, y, keyName, frame)
+            .setOrigin(0, 0)
+            .setInteractive({ useHandCursor: true });
+        this.image.on('pointerdown', cb);
     }
 
-    getButton() {
-        return this.button;
+    setCurrentFrame(frame: number): this {
+        this.image.setFrame(frame);
+        return this;
+    }
+
+    getButton(): Phaser.GameObjects.Image {
+        return this.image;
+    }
+
+    destroy(): void {
+        this.image.destroy();
     }
 }

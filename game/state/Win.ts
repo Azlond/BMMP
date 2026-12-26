@@ -1,64 +1,48 @@
+import * as Phaser from 'phaser';
 import { charNames } from '../comp/astronaut';
+import { playCutscene } from '../comp/cutscene';
 
-export default class Win extends Phaser.State {
-    spaceKey: Phaser.Key;
-
-    cutScene: Phaser.Video;
-
+export default class Win extends Phaser.Scene {
+    cutScene?: Phaser.GameObjects.Video;
     videoOn: boolean;
-
-    videoBackground: Phaser.Sprite;
-
     activeAstronaut: number;
-
     playerConfig: PlayerConfig;
-
     media: Media;
 
     constructor() {
-        super();
-        this.videoOn = true;
+        super({ key: 'win' });
+    }
+
+    init(data: { playerConfig: PlayerConfig; media: Media; activeAstronaut: number }) {
+        this.playerConfig = data.playerConfig;
+        this.media = data.media;
+        this.activeAstronaut = data.activeAstronaut;
     }
 
     create() {
-        this.spaceKey = this.game.input.keyboard.addKey(Phaser.Keyboard.SPACEBAR);
-        this.game.input.keyboard.addKeyCapture(Phaser.Keyboard.SPACEBAR);
+        this.videoOn = true;
+        this.input.keyboard!.addCapture('SPACE');
+        this.input.keyboard!.once('keydown-SPACE', () => this.endIntro());
 
-        this.cutScene = this.game.add.video(`${charNames[this.activeAstronaut]}animation4`, `./assets/videos/${charNames[this.activeAstronaut]}_animation4.mkv`);
-
-        this.videoBackground = this.game.add.sprite(0, 0, 'startBackground');
-        this.cutScene.add(this.videoBackground);
-        this.cutScene.play();
-        this.cutScene.onComplete.add(() => this.endIntro(), this);
+        const key = `${charNames[this.activeAstronaut]}animation4`;
+        this.cutScene = playCutscene(this, key, !this.playerConfig.sound.soundOn, () => this.endIntro());
     }
 
     endIntro() {
+        if (!this.videoOn) return;
         this.videoOn = false;
+        this.cutScene?.stop();
+        this.cutScene?.destroy();
 
-        this.cutScene.stop();
+        this.add.image(0, 0, 'win').setOrigin(0, 0);
 
-        const background = this.game.add.image(0, 0, 'win');
-        const restartButton = this.game.add.button(
-            345.5,
-            570,
-            'restartButton',
-            () => this.game.state.start('intro', true, false, this.playerConfig, this.media),
-            this,
-            1,
-            0
+        const restartButton = this.add.image(345.5, 570, 'restartButton', 0)
+            .setOrigin(0, 0)
+            .setInteractive({ useHandCursor: true });
+        restartButton.on('pointerover', () => restartButton.setFrame(1));
+        restartButton.on('pointerout', () => restartButton.setFrame(0));
+        restartButton.on('pointerdown', () =>
+            this.scene.start('intro', { playerConfig: this.playerConfig, media: this.media })
         );
-        background.addChild(restartButton);
-    }
-
-    init(playerConfig: PlayerConfig, media: Media, activeAstronaut: number) {
-        this.playerConfig = playerConfig;
-        this.media = media;
-        this.activeAstronaut = activeAstronaut;
-    }
-
-    update() {
-        if (this.spaceKey.isDown && this.videoOn) {
-            this.endIntro();
-        }
     }
 }
