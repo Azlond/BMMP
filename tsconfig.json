@@ -29,5 +29,5 @@
         "allowUnreachableCode": false,
         "allowUnusedLabels": false
     },
-    "include": ["game/"]
+    "include": ["game/", "*.config.ts"]
 }
