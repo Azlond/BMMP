@@ -41,7 +41,10 @@ const game = new Phaser.Game({
 
 declare global {
     interface Window {
-        game: Phaser.Game;
+        /** only in development, for debugging in the browser console */
+        game?: Phaser.Game;
     }
 }
-window.game = game;
+if (import.meta.env.DEV) {
+    window.game = game;
+}
