@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { BONUS_LEVEL } from '../core/assets';
 import { getGameState } from '../core/gameState';
+import { TEXT_STYLE } from '../core/ui';
 import { SCENES } from './keys';
 
 /** Tile index of the finish line in the bonus tilemap */
@@ -8,7 +9,7 @@ const FINISH_TILE = 41;
 const ROCKET_SPEED = 300;
 
 export default class Bonus extends Phaser.Scene {
-    rocket: Phaser.Physics.Arcade.Sprite;
+    rocket: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
     map: Phaser.Tilemaps.Tilemap;
     cursors: Phaser.Types.Input.Keyboard.CursorKeys;
     layer: Phaser.Tilemaps.TilemapLayer;
@@ -56,7 +57,7 @@ export default class Bonus extends Phaser.Scene {
 
         this.rocket = this.physics.add.sprite(0, 9400, 'bonusRocket').setOrigin(0, 0);
         this.rocket.x = (this.scale.width - this.rocket.width) / 2;
-        const rocketBody = this.rocket.body as Phaser.Physics.Arcade.Body;
+        const rocketBody = this.rocket.body;
         rocketBody.updateFromGameObject();
         rocketBody.allowGravity = false;
         rocketBody.setBounce(1, 1);
@@ -72,20 +73,14 @@ export default class Bonus extends Phaser.Scene {
         );
 
         this.add.image(9, 10, 'elementScore').setOrigin(0, 0).setScrollFactor(0);
-        this.scoreText = this.add
-            .text(45, 10, String(this.score), {
-                fontFamily: 'Raleway',
-                fontSize: '30px',
-                color: '#ffffff'
-            })
-            .setScrollFactor(0);
+        this.scoreText = this.add.text(45, 10, String(this.score), TEXT_STYLE).setScrollFactor(0);
 
         this.infoText = this.add
             .text(
                 this.scale.width / 3,
                 this.scale.height / 10,
                 'Travel back to Earth \nAvoid the meteoroids \nPress ENTER to start',
-                { fontFamily: 'Raleway', fontSize: '30px', color: '#ffffff' }
+                TEXT_STYLE
             )
             .setScrollFactor(0);
     }
@@ -93,7 +88,7 @@ export default class Bonus extends Phaser.Scene {
     start() {
         this.infoText.destroy();
         this.started = true;
-        (this.rocket.body as Phaser.Physics.Arcade.Body).velocity.y = -ROCKET_SPEED;
+        this.rocket.body.velocity.y = -ROCKET_SPEED;
     }
 
     /* hitting a meteoroid costs points - at most every 500ms */
@@ -134,7 +129,7 @@ export default class Bonus extends Phaser.Scene {
     }
 
     update() {
-        const rocketBody = this.rocket.body as Phaser.Physics.Arcade.Body;
+        const rocketBody = this.rocket.body;
 
         if (!this.started) {
             return;

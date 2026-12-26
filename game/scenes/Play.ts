@@ -1,13 +1,13 @@
 import * as Phaser from 'phaser';
-import { Button } from '../comp/Button';
 import { Tool } from '../comp/tool';
 import { Astronaut } from '../comp/astronaut';
-import { Alien, ALIEN_SPEED } from '../comp/alien';
+import { Alien, ALIEN_SPEED, ALIEN_TURN_DELAY } from '../comp/alien';
 import { Oxygen } from '../comp/oxygen';
-import { playButtonSound, playSfx, SFX, startMusic, stopMusic, toggleMusic, toggleSound } from '../core/audio';
+import { playSfx, SFX, startMusic, stopMusic } from '../core/audio';
 import type { TextureKey } from '../core/assets';
 import { playCutscene } from '../core/cutscene';
 import { getGameState } from '../core/gameState';
+import { addButton, addMusicLever, addSoundLever, TEXT_STYLE } from '../core/ui';
 import { type AstronautConfig, cutsceneKey, getAstronaut } from '../data/astronauts';
 import { FINAL_LEVEL, getLevel, type LevelConfig, levelKeys, TOOLS, type ToolName } from '../data/levels';
 import { SCENES } from './keys';
@@ -65,8 +65,8 @@ export default class Play extends Phaser.Scene {
     background3: Phaser.GameObjects.Image;
 
     astronaut: Astronaut;
-    rocket: Phaser.Physics.Arcade.Sprite;
-    wall: Phaser.Physics.Arcade.Sprite;
+    rocket: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
+    wall: Phaser.Types.Physics.Arcade.ImageWithStaticBody;
     alienGroup: Phaser.GameObjects.Group;
     toolGroup: Phaser.GameObjects.Group;
     oxygenGroup: Phaser.GameObjects.Group;
@@ -94,8 +94,6 @@ export default class Play extends Phaser.Scene {
     pauseMenuActive: boolean;
     isPaused: boolean;
     pauseMenu?: Phaser.GameObjects.Container;
-    musicControl: Button;
-    soundControl: Button;
 
     constructor() {
         super({ key: SCENES.play });
@@ -199,10 +197,9 @@ export default class Play extends Phaser.Scene {
         /* rocket at the end of the level */
         this.rocket = this.physics.add.sprite(this.level.rocketX, 69, this.astronautConfig.rocketKey, 0);
         this.rocket.setOrigin(0, 0);
-        const rocketBody = this.rocket.body as Phaser.Physics.Arcade.Body;
-        rocketBody.updateFromGameObject();
-        rocketBody.allowGravity = false;
-        rocketBody.immovable = true;
+        this.rocket.body.updateFromGameObject();
+        this.rocket.body.allowGravity = false;
+        this.rocket.body.immovable = true;
 
         /* astronaut */
         const charKey = this.astronautConfig.spriteKey;
@@ -232,21 +229,10 @@ export default class Play extends Phaser.Scene {
 
         /* score */
         this.addHudImage(9, 10, 'elementScore');
-        this.scoreText = this.add
-            .text(45, 12, String(this.score), {
-                fontFamily: 'Raleway',
-                fontSize: '30px',
-                color: '#ffffff'
-            })
-            .setScrollFactor(0)
-            .setDepth(DEPTH_HUD);
+        this.scoreText = this.add.text(45, 12, String(this.score), TEXT_STYLE).setScrollFactor(0).setDepth(DEPTH_HUD);
 
         /* invisible wall, so the astronaut can't walk out of the level on the left side */
-        this.wall = this.physics.add.sprite(-10, 0, 'invisWall').setOrigin(0, 0);
-        const wallBody = this.wall.body as Phaser.Physics.Arcade.Body;
-        wallBody.updateFromGameObject();
-        wallBody.allowGravity = false;
-        wallBody.immovable = true;
+        this.wall = this.physics.add.staticImage(-10, 0, 'invisWall').setOrigin(0, 0).refreshBody();
 
         /* aliens */
         if (!this.anims.exists('alien-walk')) {
@@ -419,9 +405,8 @@ export default class Play extends Phaser.Scene {
         this.timer?.remove(false);
         playSfx(this, SFX.completeLevel);
 
-        const rocketBody = this.rocket.body as Phaser.Physics.Arcade.Body;
-        rocketBody.immovable = false;
-        rocketBody.velocity.y = -150;
+        this.rocket.body.immovable = false;
+        this.rocket.body.velocity.y = -150;
         this.rocket.setFrame(1);
 
         this.score += 25;
@@ -489,28 +474,14 @@ export default class Play extends Phaser.Scene {
         const menu = this.add.container(400, 300).setDepth(DEPTH_PAUSE_MENU);
         menu.add(this.add.image(0, 0, 'pauseBackground'));
 
-        this.musicControl = new Button(
-            this,
-            75,
-            -165,
-            getGameState(this).musicOn ? 1 : 0,
-            () => this.changeMusicOnPauseMenu(),
-            'controlSound'
-        );
-        this.soundControl = new Button(
-            this,
-            -20,
-            -70,
-            getGameState(this).soundOn ? 1 : 0,
-            () => this.changeSoundOnPauseMenu(),
-            'controlSound'
-        );
+        const button = (x: number, y: number, key: TextureKey, onClick: () => void) =>
+            addButton(this, x, y, key, onClick, { hover: true, origin: 0 });
         menu.add([
-            this.musicControl.getButton(),
-            this.soundControl.getButton(),
-            this.createMenuButton(-300, 180, 'restartButton', () => this.restart()),
-            this.createMenuButton(-50, 180, 'continueButton', () => this.continueGame()),
-            this.createMenuButton(210, 185, 'quitButton', () => this.quitGame())
+            addMusicLever(this, 75, -165, 0),
+            addSoundLever(this, -20, -70, 0),
+            button(-300, 180, 'restartButton', () => this.restart()),
+            button(-50, 180, 'continueButton', () => this.continueGame()),
+            button(210, 185, 'quitButton', () => this.quitGame())
         ]);
         /*
          * Input hit tests use each child's own scroll factor, so it has to be set on the children too.
@@ -522,14 +493,6 @@ export default class Play extends Phaser.Scene {
         }
 
         this.pauseMenu = menu;
-    }
-
-    createMenuButton(x: number, y: number, key: string, cb: () => void): Phaser.GameObjects.Image {
-        const button = this.add.image(x, y, key, 0).setOrigin(0, 0).setInteractive({ useHandCursor: true });
-        button.on('pointerover', () => button.setFrame(1));
-        button.on('pointerout', () => button.setFrame(0));
-        button.on('pointerdown', cb);
-        return button;
     }
 
     closePauseMenu() {
@@ -553,16 +516,6 @@ export default class Play extends Phaser.Scene {
 
     quitGame() {
         this.scene.start(SCENES.intro);
-    }
-
-    changeMusicOnPauseMenu() {
-        playButtonSound(this);
-        this.musicControl.setCurrentFrame(toggleMusic(this) ? 1 : 0);
-    }
-
-    changeSoundOnPauseMenu() {
-        this.soundControl.setCurrentFrame(toggleSound(this) ? 1 : 0);
-        playButtonSound(this);
     }
 
     /* ---------- game loop ---------- */
@@ -589,8 +542,7 @@ export default class Play extends Phaser.Scene {
         this.moveAliens(step);
 
         /* astronaut fell into a pit */
-        const astronautBody = this.astronaut.body as Phaser.Physics.Arcade.Body;
-        if (astronautBody.y > 600 && !this.fallen) {
+        if (this.astronaut.body.y > 600 && !this.fallen) {
             this.fallen = true;
             this.lifeCounter -= 1;
             playSfx(this, SFX.loseLife);
@@ -602,7 +554,7 @@ export default class Play extends Phaser.Scene {
     }
 
     moveAstronaut(step: number) {
-        const body = this.astronaut.body as Phaser.Physics.Arcade.Body;
+        const body = this.astronaut.body;
         const charKey = this.astronautConfig.spriteKey;
 
         if (this.cursors.left.isDown) {
@@ -648,10 +600,10 @@ export default class Play extends Phaser.Scene {
      * behind them, they turn around after a short delay.
      */
     moveAliens(step: number) {
-        const astronautX = (this.astronaut.body as Phaser.Physics.Arcade.Body).x;
+        const astronautX = this.astronaut.body.x;
 
         for (const enemy of this.alienGroup.getChildren() as Alien[]) {
-            const enemyBody = enemy.body as Phaser.Physics.Arcade.Body;
+            const { x } = enemy.body;
             enemy.anims.play('alien-walk', true);
 
             enemy.pathCounter += step;
@@ -662,32 +614,21 @@ export default class Play extends Phaser.Scene {
                 enemy.turnAround();
             }
 
-            if (enemy.facingRight && astronautX > enemyBody.x - enemy.pathCounter && astronautX < enemyBody.x) {
-                /* facing right, astronaut is behind on the left */
-                if (!enemy.timerLSet) {
-                    enemy.turnLTimer = this.time.now + 100;
-                    enemy.timerLSet = true;
-                }
-                if (this.time.now > enemy.turnLTimer) {
-                    enemy.turnAround();
-                    enemy.pathCounter = enemy.distance - enemy.pathCounter;
-                    enemy.timerLSet = false;
-                }
-            } else if (!enemy.facingRight && astronautX < enemyBody.x + enemy.pathCounter && astronautX > enemyBody.x) {
-                /* facing left, astronaut is behind on the right */
-                if (!enemy.timerRSet) {
-                    enemy.turnRTimer = this.time.now + 100;
-                    enemy.timerRSet = true;
-                }
-                if (this.time.now > enemy.turnRTimer) {
-                    enemy.turnAround();
-                    enemy.pathCounter = enemy.distance - enemy.pathCounter;
-                    enemy.timerRSet = false;
-                }
+            const astronautBehind = enemy.facingRight
+                ? astronautX > x - enemy.pathCounter && astronautX < x
+                : astronautX < x + enemy.pathCounter && astronautX > x;
+            if (!astronautBehind) {
+                enemy.turnAt = undefined;
+            } else if (enemy.turnAt === undefined) {
+                enemy.turnAt = this.time.now + ALIEN_TURN_DELAY;
+            } else if (this.time.now > enemy.turnAt) {
+                enemy.turnAround();
+                enemy.pathCounter = enemy.distance - enemy.pathCounter;
+                enemy.turnAt = undefined;
             }
 
             /* set every frame - a tile collision would otherwise leave the alien standing still */
-            enemyBody.velocity.x = enemy.facingRight ? ALIEN_SPEED : -ALIEN_SPEED;
+            enemy.body.velocity.x = enemy.facingRight ? ALIEN_SPEED : -ALIEN_SPEED;
         }
     }
 }

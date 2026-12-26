@@ -3,6 +3,7 @@ import { playCutscene } from '../core/cutscene';
 import { getGameState } from '../core/gameState';
 import { cutsceneKey, getAstronaut } from '../data/astronauts';
 import { FINAL_LEVEL } from '../data/levels';
+import { addButton } from '../core/ui';
 import { SCENES } from './keys';
 
 export default class Win extends Phaser.Scene {
@@ -30,12 +31,6 @@ export default class Win extends Phaser.Scene {
 
         this.add.image(0, 0, 'win').setOrigin(0, 0);
 
-        const restartButton = this.add
-            .image(345.5, 570, 'restartButton', 0)
-            .setOrigin(0, 0)
-            .setInteractive({ useHandCursor: true });
-        restartButton.on('pointerover', () => restartButton.setFrame(1));
-        restartButton.on('pointerout', () => restartButton.setFrame(0));
-        restartButton.on('pointerdown', () => this.scene.start(SCENES.intro));
+        addButton(this, 345.5, 570, 'restartButton', () => this.scene.start(SCENES.intro), { hover: true, origin: 0 });
     }
 }

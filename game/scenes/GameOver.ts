@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { addButton } from '../core/ui';
 import { SCENES } from './keys';
 
 export default class GameOver extends Phaser.Scene {
@@ -9,12 +10,6 @@ export default class GameOver extends Phaser.Scene {
     create() {
         this.add.image(0, 0, 'gameOver').setOrigin(0, 0);
 
-        const restartButton = this.add
-            .image(345.5, 500, 'restartButton', 0)
-            .setOrigin(0, 0)
-            .setInteractive({ useHandCursor: true });
-        restartButton.on('pointerover', () => restartButton.setFrame(1));
-        restartButton.on('pointerout', () => restartButton.setFrame(0));
-        restartButton.on('pointerdown', () => this.scene.start(SCENES.menu));
+        addButton(this, 345.5, 500, 'restartButton', () => this.scene.start(SCENES.menu), { hover: true, origin: 0 });
     }
 }
