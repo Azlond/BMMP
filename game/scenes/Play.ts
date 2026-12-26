@@ -5,7 +5,7 @@ import { Alien, ALIEN_SPEED, ALIEN_TURN_DELAY } from '../comp/alien';
 import { Oxygen } from '../comp/oxygen';
 import { playSfx, SFX, startMusic, stopMusic } from '../core/audio';
 import type { TextureKey } from '../core/assets';
-import { playCutscene } from '../core/cutscene';
+import { type Cutscene, playCutscene } from '../core/cutscene';
 import { getGameState } from '../core/gameState';
 import { addButton, addMusicLever, addSoundLever, TEXT_STYLE } from '../core/ui';
 import { type AstronautConfig, cutsceneKey, getAstronaut } from '../data/astronauts';
@@ -85,7 +85,7 @@ export default class Play extends Phaser.Scene {
     /** delay between the rocket launch and the cutscene */
     timer2: Phaser.Time.TimerEvent | undefined;
 
-    cutScene: Phaser.GameObjects.Video | undefined;
+    cutScene: Cutscene | undefined;
     videoOn!: boolean;
     levelEnding!: boolean;
     fallen!: boolean;

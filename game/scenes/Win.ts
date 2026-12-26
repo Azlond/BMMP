@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { playCutscene } from '../core/cutscene';
+import { type Cutscene, playCutscene } from '../core/cutscene';
 import { getGameState } from '../core/gameState';
 import { cutsceneKey, getAstronaut } from '../data/astronauts';
 import { FINAL_LEVEL } from '../data/levels';
@@ -7,7 +7,7 @@ import { addButton } from '../core/ui';
 import { SCENES } from './keys';
 
 export default class Win extends Phaser.Scene {
-    cutScene: Phaser.GameObjects.Video | undefined;
+    cutScene: Cutscene | undefined;
     videoOn!: boolean;
 
     constructor() {
@@ -27,7 +27,6 @@ export default class Win extends Phaser.Scene {
         if (!this.videoOn) return;
         this.videoOn = false;
         this.cutScene?.stop();
-        this.cutScene?.destroy();
 
         this.add.image(0, 0, 'win').setOrigin(0, 0);
 

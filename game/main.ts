@@ -21,6 +21,8 @@ await Promise.race([
 const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
+    /* layer for HTML elements on top of the canvas, scaled with it - used for the cutscenes */
+    dom: { createContainer: true },
     scale: {
         width: config.width,
         height: config.height,

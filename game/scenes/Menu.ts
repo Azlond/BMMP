@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { startMusic, stopMusic } from '../core/audio';
-import { playCutscene } from '../core/cutscene';
+import { type Cutscene, playCutscene } from '../core/cutscene';
 import { type TextureKey, VIDEOS } from '../core/assets';
 import { type GameState, getGameState } from '../core/gameState';
 import { readHighScores, resetHighScores } from '../core/highScores';
@@ -23,8 +23,8 @@ export default class Menu extends Phaser.Scene {
 
     introFinished!: boolean;
 
-    missionVideo: Phaser.GameObjects.Video | undefined;
-    introVideo: Phaser.GameObjects.Video | undefined;
+    missionVideo: Cutscene | undefined;
+    introVideo: Cutscene | undefined;
 
     private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
     private keyupHandler: (() => void) | null = null;
@@ -42,6 +42,8 @@ export default class Menu extends Phaser.Scene {
         this.introFinished = false;
         this.keyupHandler = null;
         this.popup = [];
+        this.introVideo = undefined;
+        this.missionVideo = undefined;
 
         this.addPlayerButtons();
         this.addMenuButtons();
@@ -188,11 +190,10 @@ export default class Menu extends Phaser.Scene {
 
     startGame() {
         /* the intro may end by itself or by a key press - only start the mission video once */
-        if (this.missionVideo?.active) return;
+        if (this.missionVideo) return;
         this.removeKeyupHandler();
 
         this.introVideo?.stop();
-        this.introVideo?.destroy();
 
         /* registered before the video starts - playCutscene completes right away if the video is missing */
         this.introFinished = false;
